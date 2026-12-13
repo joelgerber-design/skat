@@ -186,3 +186,16 @@ table.block { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
   .r-geben { color: #ffb340; } .r-hoeren { color: #64b5ff; } .r-sagen { color: #5fe07f; } .r-weiter { color: #d39bf2; }
 }
 .block tr.next .rp { font-size: 15px; padding: 1px 6px; background: none; }
+/* Kompakter Kopf und Spielerliste */
+.head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 10px; }
+.head h1.large { margin: 0; }
+.head-r { text-align: right; }
+.head-r .sub { margin: 0 0 4px; font-size: 13px; }
+.head-r .capsule { margin: 0 6px 0 0; }
+.mini-toggle { font-size: 12px; font-weight: 600; color: var(--tint); background: var(--fill); padding: 4px 9px; border-radius: 999px; }
+.row.score.compact { min-height: 0; padding: 8px 16px; }
+.score.compact .main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.score.compact .rp { margin-top: 0; }
+.score.compact .r { display: flex; align-items: baseline; gap: 8px; }
+.score.compact .big { font-size: 24px; }
+.score.compact .left { margin: 0; min-width: 62px; text-align: right; }

@@ -1,9 +1,9 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, SCHOTT_CENTS, jungfrauenOf,
-} from './logic.js?v=18';
-import { createStore, RoundActiveError } from './store.js?v=18';
-import { abortPasswordHash } from './config.js?v=18';
+} from './logic.js?v=19';
+import { createStore, RoundActiveError } from './store.js?v=19';
+import { abortPasswordHash } from './config.js?v=19';
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -149,9 +149,9 @@ function renderActive() {
   const rows = sorted.map((p) => {
     const score = c.totals[p] || 0; const left = r.limit - score;
     const role = roleOf(p);
-    return `<div class="row score${left <= 100 ? ' hot' : ''}">
-      <div class="main"><div class="t">${esc(p)}</div><div class="s">${role || '&nbsp;'}</div></div>
-      <div class="r"><div class="big">${score}</div><div class="left">noch ${left}</div></div>
+    return `<div class="row score compact${left <= 100 ? ' hot' : ''}">
+      <div class="main"><span class="t">${esc(p)}</span> ${role}</div>
+      <div class="r"><span class="big">${score}</span><span class="left">noch ${left}</span></div>
       <i class="bar" style="width:${Math.min(100, (score / r.limit) * 100)}%"></i>
     </div>`;
   }).join('');
@@ -159,11 +159,13 @@ function renderActive() {
   const phase = c.next.mode !== 'normal'
     ? `<span class="capsule ${c.next.mode}">${c.next.mode === 'bock' ? 'Bock' : 'Ramsch'} · noch ${c.next.remaining}</span>` : '';
   return `
-    <div class="navbar"></div>
-    <h1 class="large">Runde</h1>
-    <p class="sub">bis ${r.limit} · seit ${fmtTime(r.startedAt)}</p>
-    ${phase}
-    <div class="seg" style="margin-bottom:10px">${[['rolle', 'Nach Rolle'], ['punkte', 'Nach Punkten']].map(([v, l]) => `<button class="${order === v ? 'on' : ''}" data-action="order" data-arg="${v}">${l}</button>`).join('')}</div>
+    <div class="head">
+      <h1 class="large">Runde</h1>
+      <div class="head-r">
+        <div class="sub">bis ${r.limit} · seit ${fmtTime(r.startedAt)}</div>
+        <div>${phase}<button class="mini-toggle" data-action="order" data-arg="${order === 'rolle' ? 'punkte' : 'rolle'}">↕ ${order === 'rolle' ? 'Rolle' : 'Punkte'}</button></div>
+      </div>
+    </div>
     <div class="group">${rows}${absent}</div>
     ${demoNote()}
     ${renderGameList(c, true)}
