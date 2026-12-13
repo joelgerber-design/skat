@@ -1,9 +1,9 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, SCHOTT_CENTS,
-} from './logic.js?v=7';
-import { createStore, RoundActiveError } from './store.js?v=7';
-import { abortPasswordHash } from './config.js?v=7';
+} from './logic.js?v=8';
+import { createStore, RoundActiveError } from './store.js?v=8';
+import { abortPasswordHash } from './config.js?v=8';
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -453,7 +453,7 @@ function openGameSheet(gameId) {
         <div class="suits">${Object.entries(SUITS).map(([k, s]) => `<button class="${k}${f.type === k ? ' on' : ''}" data-type="${k}"><span class="sym">${s.symbol}</span><small>${s.label}</small></button>`).join('')}</div>`;
       if (f.type) {
         const isNull = f.type === 'null';
-        body += `<div class="lbl">&nbsp;</div><div class="group">
+        body += `<div class="group" style="margin-top:16px">
           ${isNull ? '' : `<div class="row"><span class="main t">Spitzen</span>${seg('mitOhne', [['mit', 'mit'], ['ohne', 'ohne']], f.mitOhne)}
             <div class="stepper"><button data-step="-1">−</button><b>${g.spitzen}</b><button data-step="1">+</button></div></div>`}
           ${toggle('hand', 'Hand', g.hand, !isNull && (f.schneiderAngesagt || f.schwarzAngesagt || f.ouvert))}
@@ -462,14 +462,14 @@ function openGameSheet(gameId) {
           ${toggle('ouvert', 'Ouvert', g.ouvert)}
           ${!isNull && g.hand ? toggle('schneiderAngesagt', 'Schneider angesagt', g.schneiderAngesagt, f.schwarzAngesagt || f.ouvert) : ''}
           ${!isNull && g.hand ? toggle('schwarzAngesagt', 'Schwarz angesagt', g.schwarzAngesagt, f.ouvert) : ''}
-          <div class="row"><span class="main t">Kontra</span>${seg('kontra', [['', 'Nein'], ['kontra', 'Kontra'], ['re', 'Re']], f.kontraSel)}</div>
+          <div class="row"><span class="main t">Kontra</span>${seg('kontra', [['', '–'], ['kontra', 'Kontra'], ['re', 'Re']], f.kontraSel)}</div>
           <label class="row"><span class="main t">Wert von Hand</span><input class="field" id="manual" type="number" inputmode="numeric" placeholder="${baseValue({ ...f, manualValue: '' })}" value="${esc(f.manualValue || '')}"></label>
         </div><p class="section-f">„Wert von Hand“ nur bei Überreizen ausfüllen.</p>`;
       }
       body += outcomeButtons(f, ctx);
     } else if (f.kind === 'ramsch') {
       body += `<div class="lbl">Wer hat die meisten Augen?</div>${seg('loser', ctx.playing.map((p) => [p, esc(p)]), f.loser, 'big')}
-        <div class="lbl">&nbsp;</div><div class="group">
+        <div class="group" style="margin-top:16px">
           <label class="row"><span class="main t">Augen</span><input class="field" id="augen" type="number" inputmode="numeric" placeholder="0" value="${esc(f.augen)}"></label>
           ${toggle('jungfrau', 'Jungfrau (doppelt)', f.jungfrau)}
         </div>
