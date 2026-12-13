@@ -5,31 +5,25 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Skat">
-  <meta name="theme-color" content="#0f1a14">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="format-detection" content="telephone=no">
   <title>Skat</title>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-180.png">
-  <meta name="format-detection" content="telephone=no">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
-  <header class="top">
-    <h1>Skat<span class="dot">♣</span></h1>
-    <button class="me" id="meBtn" aria-label="Wer bin ich"></button>
-  </header>
-  <main id="view"><p class="loading">Lädt …</p></main>
-  <nav class="tabs">
-    <button data-tab="runde" class="active"><span>♠</span>Runde</button>
-    <button data-tab="verlauf"><span>☰</span>Verlauf</button>
-  </nav>
+  <main id="view"></main>
+  <div id="dock" class="dock hidden"></div>
   <div id="sheet" class="sheet hidden" role="dialog" aria-modal="true">
     <div class="sheet-backdrop" data-close></div>
     <div class="sheet-body" id="sheetBody"></div>
   </div>
   <div id="toast" class="toast hidden"></div>
-  <script type="module" src="app.js?v=5"></script>
+  <script type="module" src="app.js?v=6"></script>
 </body>
 </html>
