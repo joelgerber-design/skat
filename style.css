@@ -176,3 +176,13 @@ table.block { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
 .block tr[data-action]:active td { background: var(--cell-press); }
 .block tr.next td { color: var(--tint); font-size: 12px; font-weight: 600; border-top: 1px dashed var(--sep); }
 .block tr.next td.sp { color: var(--label2); font-weight: 500; }
+/* Rollen: Mischen/Geben, Hören, Sagen, Weitersagen */
+.rp { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; margin-top: 2px; }
+.r-geben { background: rgba(255,149,0,.16); color: #c76b00; }
+.r-hoeren { background: rgba(0,122,255,.14); color: #0062cc; }
+.r-sagen { background: rgba(52,199,89,.16); color: #1f7a35; }
+.r-weiter { background: rgba(175,82,222,.15); color: #8a3db3; }
+@media (prefers-color-scheme: dark) {
+  .r-geben { color: #ffb340; } .r-hoeren { color: #64b5ff; } .r-sagen { color: #5fe07f; } .r-weiter { color: #d39bf2; }
+}
+.block tr.next .rp { font-size: 15px; padding: 1px 6px; background: none; }

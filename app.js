@@ -1,9 +1,9 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, SCHOTT_CENTS, jungfrauenOf,
-} from './logic.js?v=16';
-import { createStore, RoundActiveError } from './store.js?v=16';
-import { abortPasswordHash } from './config.js?v=16';
+} from './logic.js?v=17';
+import { createStore, RoundActiveError } from './store.js?v=17';
+import { abortPasswordHash } from './config.js?v=17';
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -34,6 +34,14 @@ const who = () => { const i = identity(); return { by: i.name || 'Unbekannt', de
 async function sha256(text) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+const ROLES = [
+  ['geben', '🃏', 'Mischen', 'r-geben'], ['hoeren', '👂', 'Hören', 'r-hoeren'],
+  ['sagen', '🗣️', 'Sagen', 'r-sagen'], ['weitersagen', '💬', 'Weitersagen', 'r-weiter'],
+];
+function rolePills(R, p, short = false) {
+  return ROLES.filter(([k]) => R[k] === p).map(([, e, l, c]) => `<span class="rp ${c}">${e}${short ? '' : ` ${l}`}</span>`).join(' ');
 }
 
 // ------------------------------------------------------------------ Zustand
@@ -129,12 +137,12 @@ function demoNote() {
 function renderActive() {
   const r = S.round; const c = S.calc; const R = c.next.roles;
   const active = activePlayers(r);
-  const roleOf = (p) => [p === R.geben && 'Geben', p === R.hoeren && 'Hören', p === R.sagen && 'Sagen'].filter(Boolean).join(' · ');
+  const roleOf = (p) => rolePills(R, p);
   const rows = active.map((p) => {
     const score = c.totals[p] || 0; const left = r.limit - score;
     const role = roleOf(p);
     return `<div class="row score${left <= 100 ? ' hot' : ''}">
-      <div class="main"><div class="t">${esc(p)}</div><div class="s">${role ? `<span class="role">${role}</span>` : '&nbsp;'}</div></div>
+      <div class="main"><div class="t">${esc(p)}</div><div class="s">${role || '&nbsp;'}</div></div>
       <div class="r"><div class="big">${score}</div><div class="left">noch ${left}</div></div>
       <i class="bar" style="width:${Math.min(100, (score / r.limit) * 100)}%"></i>
     </div>`;
@@ -186,7 +194,7 @@ function renderGameList(c, editable, round = S.round) {
   let preview = '';
   if (editable && round.status === 'active') {
     const R = c.next.roles;
-    const lab = (p) => p === R.geben ? 'gibt' : p === R.hoeren ? 'hört' : p === R.sagen ? 'sagt' : p === R.weitersagen ? 'weiter' : '';
+    const lab = (p) => rolePills(R, p, true);
     const b = c.next.mode === 'bock' ? 'B' : c.next.mode === 'ramsch' ? 'R' : '';
     preview = `<tr class="next" data-action="add"><td class="s">${c.rows.length + 1}</td>${cols.map((p) => `<td class="${p === R.geben ? 'deal' : ''}">${lab(p)}</td>`).join('')}<td class="sp">nächstes</td><td class="b">${b}</td></tr>`;
   }
