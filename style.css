@@ -6,6 +6,8 @@
   --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+button, .game, .hround { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html { -webkit-text-size-adjust: 100%; overscroll-behavior-y: none; }
 html, body { margin: 0; background: var(--bg); color: var(--text);
   font: 16px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
 body { padding: calc(var(--safe-t) + 56px) 14px calc(var(--safe-b) + 84px); max-width: 640px; margin: 0 auto; }
@@ -101,7 +103,7 @@ table.pay { width: 100%; border-collapse: collapse; background: var(--card); bor
 .sheet { position: fixed; inset: 0; z-index: 10; }
 .sheet.hidden { display: none; }
 .sheet-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
-.sheet-body { position: absolute; inset: auto 0 0 0; max-height: 92vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+.sheet-body { position: absolute; inset: auto 0 0 0; max-height: 92vh; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
   background: var(--card); border-radius: 22px 22px 0 0; padding: 8px 16px calc(var(--safe-b) + 18px); max-width: 640px; margin: 0 auto;
   animation: up .22s ease-out; }
 @keyframes up { from { transform: translateY(40px); opacity: .4; } }
@@ -109,7 +111,7 @@ table.pay { width: 100%; border-collapse: collapse; background: var(--card); bor
 .sheet h2 { color: var(--text); font-size: 1.25rem; margin: 8px 0 4px; }
 .sheet label { display: block; margin: 14px 2px 6px; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 .seg { display: flex; flex-wrap: wrap; gap: 6px; }
-.seg button { flex: 1 1 0; min-width: 64px; padding: 12px 8px; border-radius: 12px; background: var(--card2); font-weight: 600; }
+.seg button { flex: 1 1 0; min-width: 56px; padding: 12px 8px; border-radius: 12px; background: var(--card2); font-weight: 600; }
 .seg button.on { background: var(--accent); color: var(--accent-ink); }
 .seg button.won.on { background: var(--accent); } .seg button.lost.on { background: var(--red); color: #2a0606; }
 .seg button.suit { display: flex; flex-direction: column; align-items: center; min-width: 48px; padding: 8px 4px; }
@@ -143,3 +145,11 @@ details { margin-top: 14px; color: var(--muted); font-size: .9rem; }
 .toast { position: fixed; left: 50%; bottom: calc(var(--safe-b) + 90px); transform: translateX(-50%); background: #eef4ef; color: #0f1a14;
   padding: 10px 18px; border-radius: 999px; font-weight: 600; z-index: 20; box-shadow: 0 6px 24px rgba(0,0,0,.4); }
 .toast.hidden { display: none; }
+
+@media (max-width: 380px) {
+  body { padding-left: 10px; padding-right: 10px; }
+  .pscore { font-size: 2rem; }
+  .seg button { padding: 11px 4px; font-size: .92rem; min-width: 50px; }
+  .chip { padding: 8px 11px; font-size: .85rem; }
+  .prole { position: static; display: inline-block; margin-top: 4px; }
+}

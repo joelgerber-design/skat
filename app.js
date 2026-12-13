@@ -407,7 +407,7 @@ function openGameSheet(gameId) {
       const num = (id, key) => { const el = $('#' + id, root); if (el) el.addEventListener('input', () => { f[key] = el.value; refreshPreview(root, f, ctx); }); };
       num('manual', 'manualValue'); num('augen', 'augen');
       $('#save', root).addEventListener('click', () => saveGame(existing, f));
-      $('#del', root)?.addEventListener('click', () => deleteGame(existing));
+      $('#del', root)?.addEventListener('click', (e) => deleteGame(existing, e.currentTarget));
     });
   };
   draw();
@@ -463,7 +463,6 @@ async function saveGame(existing, f) {
   const r = S.round; const data = cleanGame(f);
   try {
     if (existing) {
-      if (!confirm('Änderung speichern? Sie wird im Protokoll festgehalten.')) return;
       const before = cleanGame(existing);
       await store.updateGame(r.id, existing.id, { ...data, editedAt: Date.now(), editedBy: who() });
       await store.log({ ts: Date.now(), roundId: r.id, gameId: existing.id, action: 'game-edited', ...who(), before, after: data });
@@ -476,8 +475,8 @@ async function saveGame(existing, f) {
   } catch (e) { toast('Fehler: ' + e.message); }
 }
 
-async function deleteGame(existing) {
-  if (!confirm('Dieses Spiel wirklich löschen?')) return;
+async function deleteGame(existing, btn) {
+  if (!btn.dataset.armed) { btn.dataset.armed = '1'; btn.textContent = 'Nochmal tippen zum Löschen'; return; }
   const r = S.round;
   await store.updateGame(r.id, existing.id, { deleted: true, editedAt: Date.now(), editedBy: who() });
   await store.log({ ts: Date.now(), roundId: r.id, gameId: existing.id, action: 'game-deleted', ...who(), before: cleanGame(existing) });
