@@ -1,9 +1,9 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, SCHOTT_CENTS, jungfrauenOf,
-} from './logic.js?v=20';
-import { createStore, RoundActiveError } from './store.js?v=20';
-import { abortPasswordHash } from './config.js?v=20';
+} from './logic.js?v=21';
+import { createStore, RoundActiveError } from './store.js?v=21';
+import { abortPasswordHash } from './config.js?v=21';
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -344,7 +344,7 @@ function openSchottSheet() {
     openSheet(`${nav('Shot', `<button class="navbtn bold" id="go" ${f.player ? '' : 'disabled'}>Eintragen</button>`)}
       <div class="lbl">Für wen?</div>${seg('player', PLAYERS.map((p) => [p, esc(p)]), f.player, 'big')}
       <div class="lbl">Grund</div>
-      ${seg('reason', ['Karte auf dem Boden', 'Verworfen', 'Vergeben'].map((x) => [x, x]), f.reason)}
+      ${seg('reason', [['Karte auf dem Boden', 'Karte am Boden'], ['Verworfen', 'Verworfen'], ['Vergeben', 'Vergeben']], f.reason)}
       <div class="group" style="margin-top:8px"><label class="row"><input class="field" style="text-align:left" id="reason" placeholder="oder anderer Grund" value="${['Karte auf dem Boden', 'Verworfen', 'Vergeben'].includes(f.reason) ? '' : esc(f.reason)}"></label></div>
       <p class="section-f">${f.player ? `Zählt erst, wenn ${esc(names(required))} auf ${required.length === 1 ? 'seinem' : 'ihren'} Handy${required.length === 1 ? '' : 's'} bestätigt ${required.length === 1 ? 'hat' : 'haben'}${required.includes(me) ? ' (du bestätigst automatisch)' : ''}. Wert ${euro(SCHOTT_CENTS)}.` : `Ein Shot kostet ${euro(SCHOTT_CENTS)}.`}</p>`, (root) => {
       bindCommon(root, f, draw);
