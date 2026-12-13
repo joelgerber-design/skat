@@ -1,9 +1,9 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, SCHOTT_CENTS,
-} from './logic.js?v=10';
-import { createStore, RoundActiveError } from './store.js?v=10';
-import { abortPasswordHash } from './config.js?v=10';
+} from './logic.js?v=11';
+import { createStore, RoundActiveError } from './store.js?v=11';
+import { abortPasswordHash } from './config.js?v=11';
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -480,7 +480,7 @@ function openGameSheet(gameId) {
         <button class="btn" id="save" style="margin-top:22px" ${isValid(f) ? '' : 'disabled'}>Eintragen</button>
         <p class="note" id="prev">${previewRamsch(f, ctx)}</p>`;
     } else {
-      body += '<p class="note" style="margin-top:22px">Keine Punkte. Danach kommt eine Runde Bock und eine Runde Ramsch.</p><button class="btn" id="save" style="margin-top:14px">Eingepasst eintragen</button>';
+      body += '<p class="note" style="margin-top:22px">Alle haben gepasst.</p><button class="btn" id="save" style="margin-top:14px">Eingepasst eintragen</button>';
     }
     if (existing) {
       body += `<p class="note">Eingetragen von ${esc(existing.createdBy?.by || '?')} (${esc(existing.createdBy?.device || '')}) um ${fmtTime(existing.createdAt)}</p>

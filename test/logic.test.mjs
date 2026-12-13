@@ -13,11 +13,11 @@ let id=0; const G=(o)=>({id:++id,...o});
 const games=[
   G({kind:'spiel',declarer:'Piede',type:'kreuz',spitzen:1,won:true}), // dealer inho; JoJo,Joël +24
   G({kind:'spiel',declarer:'JoJo',type:'herz',spitzen:2,won:false}), // dealer Piede; JoJo +60
-  G({kind:'eingepasst'}), // dealer JoJo -> bock 4, ramsch 4
+  G({kind:'spiel',declarer:'Joël',type:'grand',spitzen:1,hand:true,won:true}), // dealer JoJo -> bock 4, ramsch 4
   G({kind:'spiel',declarer:'inho',type:'karo',spitzen:1,won:true}), // dealer Joël, bock: Piede,JoJo +36
 ];
 let r=computeRound(round,games);
-assert.deepEqual(r.totals,{inho:0,Piede:36,JoJo:24+60+36,'Joël':24});
+assert.deepEqual(r.totals,{inho:72,Piede:72+36,JoJo:24+60+36,'Joël':24});
 assert.equal(r.rows[3].mode,'bock'); assert.equal(r.next.mode,'bock'); assert.equal(r.next.remaining,3);
 assert.equal(r.next.dealer,'inho');
 for (let i=0;i<3;i++) games.push(G({kind:'spiel',declarer:'inho',type:'karo',spitzen:1,won:true}));
@@ -64,7 +64,7 @@ console.log('alle Tests ok');
 {
   const round={seats:['inho','Piede','JoJo','Joël'],absent:null,firstDealer:'inho',limit:514};
   const r=computeRound(round,[{id:1,kind:'ramsch',eingepasst:true,loser:'Piede',augen:60}]);
-  assert.equal(r.next.dealer,'inho'); assert.equal(r.totals.Piede,60); assert.equal(r.next.mode,'bock'); assert.equal(r.next.remaining,4);
+  assert.equal(r.next.dealer,'inho'); assert.equal(r.totals.Piede,60); assert.equal(r.next.mode,'normal');
   const h=computeRound(round,[{id:1,kind:'spiel',declarer:'Piede',type:'kreuz',spitzen:1,won:false,kontra:true,re:true,hirsch:true}]);
   assert.equal(h.totals.Piede,24*8*2);
   assert.equal(baseValue({type:'null',ouvert:true}),46);

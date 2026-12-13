@@ -64,7 +64,7 @@ export function activePlayers(round) {
 
 /** Löst dieses Spiel Bock aus? (Eingepasst, verlorenes Kontra, Grand Hand) */
 export function triggersBock(game) {
-  if (game.kind === 'eingepasst' || game.eingepasst) return true;
+  if (game.kind === 'eingepasst' || game.eingepasst) return false; // Eingepasst: nur ein Ramsch, kein Bock
   if (game.kind !== 'spiel') return false;
   if (game.type === 'grand' && game.hand) return true;
   if (game.kontra && game.won) return true; // Kontra gesagt, Alleinspieler gewinnt trotzdem
