@@ -1,6 +1,6 @@
 // Datenspeicher: Firebase Firestore (geteilt, live) oder localStorage (Demo ohne Konfiguration).
 // Beide liefern dieselbe Schnittstelle.
-import { firebaseConfig } from './config.js?v=6';
+import { firebaseConfig } from './config.js?v=7';
 
 const FB = 'https://www.gstatic.com/firebasejs/13.5.0/';
 
@@ -78,7 +78,27 @@ async function createFirebaseStore() {
       });
     },
     async log(entry) { await fs.addDoc(fs.collection(db, 'log'), entry); },
+    onSchott(cb) { return fs.onSnapshot(fs.collection(db, 'schott'), (s) => cb(snapList(s).sort((a, b) => b.createdAt - a.createdAt))); },
+    async addSchott(entry) { const ref = await fs.addDoc(fs.collection(db, 'schott'), entry); return ref.id; },
+    async voteSchott(id, name, yes) {
+      const ref = fs.doc(db, 'schott', id);
+      await fs.runTransaction(db, async (tx) => {
+        const d = await tx.get(ref); if (!d.exists()) return;
+        tx.update(ref, schottVote(d.data(), name, yes));
+      });
+    },
+    onSeason(cb) { return fs.onSnapshot(fs.doc(db, 'meta', 'season'), (s) => cb(s.exists() ? s.data() : null)); },
+    async setSeason(data) { await fs.setDoc(fs.doc(db, 'meta', 'season'), data); },
   };
+}
+
+/** Stimme für eine Schottrunde: Ablehnung beendet sie, alle Zustimmungen bestätigen sie. */
+export function schottVote(d, name, yes) {
+  if (d.status !== 'pending' || !d.required.includes(name)) return {};
+  if (!yes) return { status: 'rejected', rejectedBy: name, decidedAt: Date.now() };
+  const confirmations = { ...(d.confirmations || {}), [name]: Date.now() };
+  const done = d.required.every((p) => confirmations[p]);
+  return done ? { confirmations, status: 'confirmed', decidedAt: Date.now() } : { confirmations };
 }
 
 // ---------------------------------------------------------------- localStorage (Demo)
@@ -118,5 +138,10 @@ function createLocalStore() {
       if (db.state.activeRoundId === rid) db.state.activeRoundId = null; save(db);
     },
     async log(entry) { const db = load(); db.log.push({ id: uid(), ...entry }); save(db); },
+    onSchott: (cb) => sub((db) => cb(Object.entries(db.schott || {}).map(([id, x]) => ({ id, ...x })).sort((a, b) => b.createdAt - a.createdAt))),
+    async addSchott(entry) { const db = load(); const id = uid(); (db.schott ||= {})[id] = entry; save(db); return id; },
+    async voteSchott(id, name, yes) { const db = load(); Object.assign(db.schott[id], schottVote(db.schott[id], name, yes)); save(db); },
+    onSeason: (cb) => sub((db) => cb(db.season || null)),
+    async setSeason(data) { const db = load(); db.season = data; save(db); },
   };
 }

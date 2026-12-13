@@ -14,16 +14,20 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
   <main id="view"></main>
   <div id="dock" class="dock hidden"></div>
+  <nav class="tabbar">
+    <button data-tab="runde" class="on"><span class="ico">♣</span>Runde</button>
+    <button data-tab="rangliste"><span class="ico">≡</span>Rangliste</button>
+  </nav>
   <div id="sheet" class="sheet hidden" role="dialog" aria-modal="true">
     <div class="sheet-backdrop" data-close></div>
     <div class="sheet-body" id="sheetBody"></div>
   </div>
   <div id="toast" class="toast hidden"></div>
-  <script type="module" src="app.js?v=6"></script>
+  <script type="module" src="app.js?v=7"></script>
 </body>
 </html>

@@ -188,3 +188,47 @@ export function describe(game) {
   if (g.manualValue) parts.push(`Wert ${g.manualValue}`);
   return parts.join(' · ');
 }
+
+export const LOSS_GAME_CENTS = 50;   // Verlustspiel
+export const SCHOTT_CENTS = 1000;    // Schottrunde
+
+/** Verlorene eigene Spiele je Spieler (nur Alleinspieler, kein Ramsch/Eingepasst). */
+export function lossGamesOf(games) {
+  const out = {};
+  for (const g of games) if (!g.deleted && g.kind === 'spiel' && !g.won && g.declarer) out[g.declarer] = (out[g.declarer] || 0) + 1;
+  return out;
+}
+
+/** Beginn der Season: gespeicherter Start oder 1. Januar des laufenden Jahres. */
+export function seasonStart(season, now = Date.now()) {
+  if (season?.startedAt) return season.startedAt;
+  return new Date(new Date(now).getFullYear(), 0, 1).getTime();
+}
+
+/**
+ * Season-Stände je Spieler. rounds: alle Runden; liveLoss: Verlustspiele der laufenden Runde.
+ * Rückgabe je Spieler: points (Cent aus Abrechnungen), rounds, lost, lossCount, schottCount, und Beträge.
+ */
+export function standings({ rounds, schott, season, liveLoss = {}, players = PLAYERS, now = Date.now() }) {
+  const start = seasonStart(season, now);
+  const o = season?.opening || {};
+  const st = Object.fromEntries(players.map((p) => [p, {
+    player: p, points: o[p]?.points || 0, rounds: 0, lost: 0,
+    lossCount: o[p]?.lossCount || 0, schottCount: o[p]?.schott || 0,
+  }]));
+  for (const r of rounds) {
+    if (r.startedAt < start) continue;
+    if (r.status === 'finished') {
+      for (const [p, v] of Object.entries(r.payments || {})) if (st[p]) { st[p].points += v; st[p].rounds += 1; }
+      for (const p of r.losers || []) if (st[p]) st[p].lost += 1;
+    }
+    if (r.status !== 'active') for (const [p, n] of Object.entries(r.lossGames || {})) if (st[p]) st[p].lossCount += n;
+  }
+  for (const [p, n] of Object.entries(liveLoss)) if (st[p]) st[p].lossCount += n;
+  for (const s of schott) if (s.status === 'confirmed' && s.createdAt >= start && st[s.player]) st[s.player].schottCount += 1;
+  for (const s of Object.values(st)) {
+    s.lossCents = s.lossCount * LOSS_GAME_CENTS;
+    s.schottCents = s.schottCount * SCHOTT_CENTS;
+  }
+  return st;
+}
