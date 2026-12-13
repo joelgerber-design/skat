@@ -1,9 +1,9 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, SCHOTT_CENTS,
-} from './logic.js?v=11';
-import { createStore, RoundActiveError } from './store.js?v=11';
-import { abortPasswordHash } from './config.js?v=11';
+} from './logic.js?v=12';
+import { createStore, RoundActiveError } from './store.js?v=12';
+import { abortPasswordHash } from './config.js?v=12';
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -153,24 +153,33 @@ function renderActive() {
     </div>`;
 }
 
-function renderGameList(c, editable) {
+function renderGameList(c, editable, round = S.round) {
   if (!c.rows.length) return '';
-  const items = c.rows.map((row, i) => {
+  const cols = activePlayers(round);
+  const head = `<tr><th class="s">S</th>${cols.map((p) => `<th>${esc(p)}</th>`).join('')}<th class="sp">Spiele</th><th class="b">B</th></tr>`;
+  const body = c.rows.map((row, i) => {
     const g = row.game;
-    const tag = row.mode !== 'normal' ? `<span class="tag ${row.mode}">${row.mode}</span>` : '';
-    let sub = '';
-    if (g.kind === 'spiel') sub = `<span class="${g.won ? 'won' : 'lost'}">${esc(g.declarer)} ${g.won ? 'gewonnen' : 'verloren'}</span>`;
-    else if (g.kind === 'eingepasst') sub = 'löst Bock aus';
-    else sub = g.eingepasst ? 'Eingepasst · gleicher Geber' : 'Ramsch';
-    const groups = {};
-    for (const [p, d] of Object.entries(row.deltas)) (groups[d] ||= []).push(p);
-    const right = Object.entries(groups).map(([d, ps]) => `+${d} <small>${esc(ps.join(', '))}</small>`).join('<br>') || '<small>–</small>';
-    const title = g.kind === 'spiel' ? describe(g).replace(/ · mit \d+| · ohne \d+/, (m) => m) : (g.kind === 'eingepasst' ? 'Eingepasst' : describe(g).replace('Ramsch · ', ''));
-    return `<${editable ? `button class="row game" data-action="edit" data-arg="${esc(g.id)}"` : 'div class="row game"'}>
-      <div class="main"><div class="t">${i + 1}. ${esc(title)}${tag}</div><div class="s">${sub}${g.editedAt ? ' · geändert' : ''}</div></div>
-      <div class="r">${right}</div></${editable ? 'button' : 'div'}>`;
-  }).reverse().join('');
-  return `<div class="section-h">Spiele</div><div class="group">${items}</div>`;
+    let label = '';
+    let cls = '';
+    if (g.kind === 'spiel') {
+      const pts = Object.values(row.deltas)[0] || 0;
+      label = `<span class="sym ${g.type}">${SUITS[g.type].symbol}</span> ${pts}`;
+      cls = g.won ? '' : 'lost';
+    } else if (g.kind === 'ramsch') {
+      label = g.durchmarsch ? 'DM 120' : `R ${Object.values(row.deltas)[0] || 0}`;
+    } else label = '–';
+    const b = row.mode === 'bock' ? 'B' : row.mode === 'ramsch' || g.eingepasst ? 'R' : '';
+    const cells = cols.map((p) => {
+      const changed = p in row.deltas;
+      const dealer = p === row.dealer;
+      const isDecl = g.kind === 'spiel' && p === g.declarer;
+      return `<td class="${dealer ? 'deal' : ''}${changed ? ' ch' : ''}${isDecl ? ' decl' : ''}">${changed || i === 0 ? row.totals[p] : (i === 0 ? 0 : '')}</td>`;
+    }).join('');
+    const attrs = editable ? ` data-action="edit" data-arg="${esc(g.id)}"` : '';
+    return `<tr${attrs}><td class="s">${i + 1}</td>${cells}<td class="sp ${cls}">${label}</td><td class="b">${b}</td></tr>`;
+  }).join('');
+  return `<div class="section-h">Block</div><div class="block-wrap"><table class="block">${head}${body}</table></div>
+    <p class="section-f">Grau = Geber. Unterstrichen = Alleinspieler. Rot = verloren. ${editable ? 'Zeile antippen zum Ändern.' : ''}</p>`;
 }
 
 function renderIdle() {
@@ -316,7 +325,7 @@ function renderDetail() {
   const c = computeRound(d.round, liveGames(d.games));
   return `<div class="navbar"><button class="navbtn" data-action="history">‹ Rangliste</button></div>
     <h1 class="large">${fmtDate(d.round.startedAt)}</h1><p class="sub">bis ${d.round.limit} · ${fmtTime(d.round.startedAt)}–${d.round.endedAt ? fmtTime(d.round.endedAt) : ''}</p>
-    ${renderResult(d.round)}${renderGameList(c, false)}`;
+    ${renderResult(d.round)}${renderGameList(c, false, d.round)}`;
 }
 
 let detailUnsub = [];

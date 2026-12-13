@@ -156,3 +156,21 @@ input.field::placeholder { color: var(--label3); }
 .alert { border: 1.5px solid var(--orange); }
 .row.vote { justify-content: space-around; }
 .tag.lost { background: rgba(255,59,48,.13); color: var(--red); }
+
+/* Skatblock */
+.block-wrap { background: var(--cell); border-radius: 12px; overflow: hidden; }
+table.block { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 15px; table-layout: fixed; }
+.block th { font-size: 12px; font-weight: 600; color: var(--label2); padding: 9px 2px 7px; text-align: center; border-bottom: .5px solid var(--sep);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.block td { text-align: center; padding: 8px 2px; border-bottom: .5px solid var(--sep); border-left: .5px solid var(--sep); color: var(--label2); }
+.block tr:last-child td { border-bottom: 0; }
+.block .s { width: 26px; border-left: 0; color: var(--label2); font-size: 12px; }
+.block .sp { width: 64px; color: var(--label); font-weight: 600; white-space: nowrap; }
+.block .sp.lost { color: var(--red); }
+.block .b { width: 22px; font-weight: 700; color: var(--orange); font-size: 12px; }
+.block td.deal { background: var(--fill); }
+.block td.ch { color: var(--label); font-weight: 600; }
+.block td.decl { text-decoration: underline; text-underline-offset: 3px; }
+.block .sym { font-size: 14px; }
+.block .sym.herz, .block .sym.karo { color: #e5352b; }
+.block tr[data-action]:active td { background: var(--cell-press); }
