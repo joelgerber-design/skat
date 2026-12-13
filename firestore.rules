@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Jeder mit dem Link darf lesen und eintragen, aber nichts endgültig löschen.
+    match /meta/state {
+      allow read, create, update: if true;
+    }
+    match /rounds/{roundId} {
+      allow read, create, update: if true;
+      match /games/{gameId} {
+        allow read, create, update: if true;
+      }
+    }
+    match /log/{entryId} {
+      allow read, create: if true;
+    }
+  }
+}

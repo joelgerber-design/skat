@@ -1,0 +1,186 @@
+// Reine Rechenlogik für das Skat-Scoreboard. Keine DOM- oder Firebase-Abhängigkeiten.
+// Alle Punkte sind Cent. Punkte sind "schlecht": wer zuerst über die Grenze geht, verliert.
+
+export const PLAYERS = ['inho', 'Piede', 'JoJo', 'Joël'];
+
+export const SUITS = {
+  kreuz: { label: 'Kreuz', symbol: '♣', base: 12, maxSpitzen: 11 },
+  pik:   { label: 'Pik',   symbol: '♠', base: 11, maxSpitzen: 11 },
+  herz:  { label: 'Herz',  symbol: '♥', base: 10, maxSpitzen: 11 },
+  karo:  { label: 'Karo',  symbol: '♦', base: 9,  maxSpitzen: 11 },
+  grand: { label: 'Grand', symbol: 'G', base: 24, maxSpitzen: 4 },
+  null:  { label: 'Null',  symbol: '∅', base: 23, maxSpitzen: 0 },
+};
+
+export const LOSER_PENALTY = 300; // +3 € für den Verlierer
+export const DURCHMARSCH_POINTS = 120;
+
+/** Grenze einer Runde: 501 + Tag im Monat beim Start (lokale Zeit). */
+export function limitFor(date) {
+  return 501 + new Date(date).getDate();
+}
+
+/** Schreibweise und Abhängigkeiten der Ansagen vereinheitlichen. */
+export function normalizeSpiel(g) {
+  const s = { ...g };
+  s.spitzen = Math.max(1, Math.min(Number(s.spitzen) || 1, SUITS[s.type]?.maxSpitzen || 11));
+  if (s.type === 'null') {
+    s.schneider = s.schwarz = s.schneiderAngesagt = s.schwarzAngesagt = false;
+    if (s.ouvert === undefined) s.ouvert = false;
+    return s;
+  }
+  if (s.ouvert) { s.schwarzAngesagt = true; s.hand = true; }
+  if (s.schwarzAngesagt) { s.schneiderAngesagt = true; s.hand = true; }
+  if (s.schneiderAngesagt) { s.hand = true; s.schneider = true; }
+  if (s.schwarzAngesagt) s.schwarz = true;
+  if (s.schwarz) s.schneider = true;
+  return s;
+}
+
+/** Spielwert ohne Kontra/Re/Bock und ohne Verdopplung beim Verlieren. */
+export function baseValue(raw) {
+  const g = normalizeSpiel(raw);
+  if (g.manualValue) return Number(g.manualValue);
+  if (g.type === 'null') {
+    if (g.hand && g.ouvert) return 59;
+    if (g.ouvert) return 46;
+    if (g.hand) return 35;
+    return 23;
+  }
+  const stufen = g.spitzen + 1
+    + (g.hand ? 1 : 0)
+    + (g.schneider ? 1 : 0)
+    + (g.schneiderAngesagt ? 1 : 0)
+    + (g.schwarz ? 1 : 0)
+    + (g.schwarzAngesagt ? 1 : 0)
+    + (g.ouvert ? 1 : 0);
+  return SUITS[g.type].base * stufen;
+}
+
+export function activePlayers(round) {
+  return round.seats.filter((p) => p !== round.absent);
+}
+
+/** Löst dieses Spiel Bock aus? (Eingepasst, verlorenes Kontra, Grand Hand) */
+export function triggersBock(game) {
+  if (game.kind === 'eingepasst') return true;
+  if (game.kind !== 'spiel') return false;
+  if (game.type === 'grand' && game.hand) return true;
+  if (game.kontra && game.won) return true; // Kontra gesagt, Alleinspieler gewinnt trotzdem
+  return false;
+}
+
+/**
+ * Rechnet eine ganze Runde durch.
+ * games: nach Reihenfolge sortiert, gelöschte bereits entfernt.
+ */
+export function computeRound(round, games) {
+  const active = activePlayers(round);
+  const n = active.length;
+  const totals = Object.fromEntries(round.seats.map((p) => [p, 0]));
+  let dealerIdx = Math.max(0, active.indexOf(round.firstDealer));
+  const queue = []; // [{mode:'bock'|'ramsch', remaining}]
+  const rows = [];
+  let over = null;
+
+  for (const game of games) {
+    if (over) break;
+    const dealer = active[dealerIdx % n];
+    const playing = n === 4 ? active.filter((p) => p !== dealer) : [...active];
+    const mode = queue[0]?.mode || 'normal';
+    const deltas = {};
+    let value = 0;
+    let mult = 1;
+
+    if (game.kind === 'spiel') {
+      const g = normalizeSpiel(game);
+      value = baseValue(g);
+      if (g.kontra) mult *= 2;
+      if (g.re) mult *= 2;
+      if (mode === 'bock') mult *= 2;
+      const pts = value * mult;
+      if (g.won) {
+        for (const p of playing) if (p !== g.declarer) deltas[p] = pts;
+      } else {
+        deltas[g.declarer] = pts * 2;
+      }
+    } else if (game.kind === 'ramsch') {
+      if (game.durchmarsch) {
+        for (const p of playing) if (p !== game.durchmarsch) deltas[p] = DURCHMARSCH_POINTS;
+      } else if (game.loser) {
+        deltas[game.loser] = (Number(game.augen) || 0) * (game.jungfrau ? 2 : 1);
+      }
+    }
+
+    for (const [p, d] of Object.entries(deltas)) totals[p] = (totals[p] || 0) + d;
+
+    // Bock/Ramsch-Warteschlange fortschreiben
+    if (queue[0]) {
+      queue[0].remaining -= 1;
+      if (queue[0].remaining <= 0) queue.shift();
+    }
+    const trig = triggersBock(game);
+    if (trig) queue.push({ mode: 'bock', remaining: n }, { mode: 'ramsch', remaining: n });
+
+    rows.push({ game, dealer, playing, mode, value, mult, deltas, totals: { ...totals }, triggersBock: trig });
+    dealerIdx += 1;
+
+    const maxScore = Math.max(...active.map((p) => totals[p]));
+    if (maxScore > round.limit) {
+      over = { losers: active.filter((p) => totals[p] === maxScore), gameId: game.id };
+    }
+  }
+
+  const nextDealer = active[dealerIdx % n];
+  const nextPlaying = n === 4 ? active.filter((p) => p !== nextDealer) : [...active];
+  return {
+    rows,
+    totals,
+    over,
+    next: {
+      dealer: nextDealer,
+      playing: nextPlaying,
+      mode: queue[0]?.mode || 'normal',
+      remaining: queue[0]?.remaining || 0,
+      queued: queue.map((q) => ({ ...q })),
+    },
+  };
+}
+
+/** Abrechnung am Rundenende: alle zahlen ihren Stand, Verlierer +3 €, Fehlender den Durchschnitt. */
+export function settle(round, totals, losers) {
+  const active = activePlayers(round);
+  const pay = {};
+  for (const p of active) pay[p] = totals[p] + (losers.includes(p) ? LOSER_PENALTY : 0);
+  if (round.absent) {
+    const avg = active.reduce((s, p) => s + totals[p], 0) / active.length;
+    pay[round.absent] = Math.round(avg);
+  }
+  return pay;
+}
+
+export function euro(cents) {
+  return (cents / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+}
+
+/** Kurzbeschreibung eines Spiels für die Liste. */
+export function describe(game) {
+  if (game.kind === 'eingepasst') return 'Eingepasst';
+  if (game.kind === 'ramsch') {
+    if (game.durchmarsch) return `Ramsch · Durchmarsch ${game.durchmarsch}`;
+    return `Ramsch · ${game.loser} ${game.augen} Augen${game.jungfrau ? ' · Jungfrau' : ''}`;
+  }
+  const g = normalizeSpiel(game);
+  const parts = [SUITS[g.type].label];
+  if (g.type !== 'null') parts.push(`${g.mitOhne === 'ohne' ? 'ohne' : 'mit'} ${g.spitzen}`);
+  if (g.hand) parts.push('Hand');
+  if (g.schwarzAngesagt) parts.push('Schwarz angesagt');
+  else if (g.schneiderAngesagt) parts.push(g.schwarz ? 'Schneider angesagt · Schwarz' : 'Schneider angesagt');
+  else if (g.schwarz) parts.push('Schwarz');
+  else if (g.schneider) parts.push('Schneider');
+  if (g.ouvert) parts.push('Ouvert');
+  if (g.re) parts.push('Re');
+  else if (g.kontra) parts.push('Kontra');
+  if (g.manualValue) parts.push(`Wert ${g.manualValue}`);
+  return parts.join(' · ');
+}

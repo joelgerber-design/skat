@@ -1,0 +1,121 @@
+// Datenspeicher: Firebase Firestore (geteilt, live) oder localStorage (Demo ohne Konfiguration).
+// Beide liefern dieselbe Schnittstelle.
+import { firebaseConfig } from './config.js';
+
+const FB = 'https://www.gstatic.com/firebasejs/13.5.0/';
+
+export class RoundActiveError extends Error {}
+
+export async function createStore() {
+  if (firebaseConfig && firebaseConfig.projectId) return createFirebaseStore();
+  return createLocalStore();
+}
+
+// ---------------------------------------------------------------- Firebase
+async function createFirebaseStore() {
+  const { initializeApp } = await import(FB + 'firebase-app.js');
+  const fs = await import(FB + 'firebase-firestore.js');
+  const app = initializeApp(firebaseConfig);
+  const db = fs.initializeFirestore(app, {
+    localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }),
+  });
+  const stateRef = fs.doc(db, 'meta', 'state');
+  const roundRef = (id) => fs.doc(db, 'rounds', id);
+  const gamesCol = (id) => fs.collection(db, 'rounds', id, 'games');
+  const snapList = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+  return {
+    mode: 'firebase',
+    onState(cb) { return fs.onSnapshot(stateRef, (s) => cb(s.exists() ? s.data() : {})); },
+    onRound(id, cb) { return fs.onSnapshot(roundRef(id), (s) => cb(s.exists() ? { id: s.id, ...s.data() } : null)); },
+    onGames(id, cb) {
+      return fs.onSnapshot(fs.query(gamesCol(id), fs.orderBy('seq')), (s) => cb(snapList(s)));
+    },
+    onRounds(cb) {
+      return fs.onSnapshot(fs.query(fs.collection(db, 'rounds'), fs.orderBy('startedAt', 'desc')), (s) => cb(snapList(s)));
+    },
+    onLog(roundId, cb) {
+      const q = fs.query(fs.collection(db, 'log'), fs.where('roundId', '==', roundId));
+      return fs.onSnapshot(q, (s) => cb(snapList(s).sort((a, b) => b.ts - a.ts)));
+    },
+    async startRound(round) {
+      const ref = fs.doc(fs.collection(db, 'rounds'));
+      await fs.runTransaction(db, async (tx) => {
+        const st = await tx.get(stateRef);
+        const activeId = st.exists() ? st.data().activeRoundId : null;
+        if (activeId) {
+          const cur = await tx.get(roundRef(activeId));
+          if (cur.exists() && cur.data().status === 'active') throw new RoundActiveError();
+        }
+        tx.set(ref, round);
+        tx.set(stateRef, { activeRoundId: ref.id });
+      });
+      return ref.id;
+    },
+    async addGame(roundId, game) {
+      // Laufende Nummer per Transaktion, damit zwei Handys gleichzeitig nicht kollidieren.
+      const ref = fs.doc(gamesCol(roundId));
+      await fs.runTransaction(db, async (tx) => {
+        const r = await tx.get(roundRef(roundId));
+        if (!r.exists() || r.data().status !== 'active') throw new Error('Runde ist nicht mehr aktiv.');
+        const seq = (r.data().gameCount || 0) + 1;
+        tx.update(roundRef(roundId), { gameCount: seq });
+        tx.set(ref, { ...game, seq });
+      });
+      return ref.id;
+    },
+    async updateGame(roundId, gameId, patch) {
+      await fs.updateDoc(fs.doc(db, 'rounds', roundId, 'games', gameId), patch);
+    },
+    async endRound(roundId, patch) {
+      await fs.runTransaction(db, async (tx) => {
+        const r = await tx.get(roundRef(roundId));
+        const st = await tx.get(stateRef);
+        if (!r.exists() || r.data().status !== 'active') return;
+        tx.update(roundRef(roundId), patch);
+        if (st.exists() && st.data().activeRoundId === roundId) tx.set(stateRef, { activeRoundId: null });
+      });
+    },
+    async log(entry) { await fs.addDoc(fs.collection(db, 'log'), entry); },
+  };
+}
+
+// ---------------------------------------------------------------- localStorage (Demo)
+function createLocalStore() {
+  const KEY = 'skat-demo-db';
+  const load = () => JSON.parse(localStorage.getItem(KEY) || '{"state":{},"rounds":{},"games":{},"log":[]}');
+  const listeners = new Set();
+  const save = (db) => { localStorage.setItem(KEY, JSON.stringify(db)); listeners.forEach((l) => l()); };
+  window.addEventListener('storage', (e) => { if (e.key === KEY) listeners.forEach((l) => l()); });
+  const sub = (fn) => { const l = () => fn(load()); listeners.add(l); setTimeout(l); return () => listeners.delete(l); };
+  const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+
+  return {
+    mode: 'local',
+    onState: (cb) => sub((db) => cb(db.state)),
+    onRound: (id, cb) => sub((db) => cb(db.rounds[id] ? { id, ...db.rounds[id] } : null)),
+    onGames: (id, cb) => sub((db) => cb(Object.entries(db.games[id] || {}).map(([gid, g]) => ({ id: gid, ...g })).sort((a, b) => a.seq - b.seq))),
+    onRounds: (cb) => sub((db) => cb(Object.entries(db.rounds).map(([id, r]) => ({ id, ...r })).sort((a, b) => b.startedAt - a.startedAt))),
+    onLog: (rid, cb) => sub((db) => cb(db.log.filter((l) => l.roundId === rid).sort((a, b) => b.ts - a.ts))),
+    async startRound(round) {
+      const db = load();
+      const a = db.state.activeRoundId;
+      if (a && db.rounds[a]?.status === 'active') throw new RoundActiveError();
+      const id = uid();
+      db.rounds[id] = round; db.state.activeRoundId = id; save(db); return id;
+    },
+    async addGame(rid, game) {
+      const db = load(); const r = db.rounds[rid];
+      if (!r || r.status !== 'active') throw new Error('Runde ist nicht mehr aktiv.');
+      r.gameCount = (r.gameCount || 0) + 1;
+      const id = uid(); (db.games[rid] ||= {})[id] = { ...game, seq: r.gameCount }; save(db); return id;
+    },
+    async updateGame(rid, gid, patch) { const db = load(); Object.assign(db.games[rid][gid], patch); save(db); },
+    async endRound(rid, patch) {
+      const db = load(); if (db.rounds[rid]?.status !== 'active') return;
+      Object.assign(db.rounds[rid], patch);
+      if (db.state.activeRoundId === rid) db.state.activeRoundId = null; save(db);
+    },
+    async log(entry) { const db = load(); db.log.push({ id: uid(), ...entry }); save(db); },
+  };
+}

@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { baseValue, computeRound, settle, limitFor } from '../logic.js';
+assert.equal(limitFor(new Date(2026,11,12,23,55)), 513);
+assert.equal(limitFor(new Date(2026,11,13,0,1)), 514);
+assert.equal(baseValue({kind:'spiel',type:'kreuz',spitzen:1}), 24);
+assert.equal(baseValue({kind:'spiel',type:'grand',spitzen:2,hand:true}), 96);
+assert.equal(baseValue({kind:'spiel',type:'herz',spitzen:1,schneider:true}), 30);
+assert.equal(baseValue({kind:'spiel',type:'pik',spitzen:1,schwarz:true}), 44); // schwarz -> schneider
+assert.equal(baseValue({kind:'spiel',type:'grand',spitzen:4,ouvert:true}), 24*(4+1+1+1+1+1+1+1));
+assert.equal(baseValue({kind:'spiel',type:'null',hand:true,ouvert:true}), 59);
+const round = {seats:['inho','Piede','JoJo','Joël'], absent:null, firstDealer:'inho', limit:514};
+let id=0; const G=(o)=>({id:++id,...o});
+const games=[
+  G({kind:'spiel',declarer:'Piede',type:'kreuz',spitzen:1,won:true}), // dealer inho; JoJo,Joël +24
+  G({kind:'spiel',declarer:'JoJo',type:'herz',spitzen:2,won:false}), // dealer Piede; JoJo +60
+  G({kind:'eingepasst'}), // dealer JoJo -> bock 4, ramsch 4
+  G({kind:'spiel',declarer:'inho',type:'karo',spitzen:1,won:true}), // dealer Joël, bock: Piede,JoJo +36
+];
+let r=computeRound(round,games);
+assert.deepEqual(r.totals,{inho:0,Piede:36,JoJo:24+60+36,'Joël':24});
+assert.equal(r.rows[3].mode,'bock'); assert.equal(r.next.mode,'bock'); assert.equal(r.next.remaining,3);
+assert.equal(r.next.dealer,'inho');
+for (let i=0;i<3;i++) games.push(G({kind:'spiel',declarer:'inho',type:'karo',spitzen:1,won:true}));
+r=computeRound(round,games); assert.equal(r.next.mode,'ramsch'); assert.equal(r.next.remaining,4);
+games.push(G({kind:'ramsch',loser:'Piede',augen:70,jungfrau:true}));
+r=computeRound(round,games); assert.equal(r.rows.at(-1).deltas.Piede,140);
+// Kontra lost -> new bock queued
+games.push(G({kind:'ramsch',durchmarsch:'Joël'}));
+r=computeRound(round,games);
+const dm=r.rows.at(-1); assert.ok(!('Joël' in dm.deltas)); assert.equal(Object.keys(dm.deltas).length,2);
+// over limit
+games.push(G({kind:'spiel',declarer:'Piede',type:'grand',spitzen:4,won:false,hand:true,schneider:true}));
+r=computeRound(round,games); assert.deepEqual(r.over.losers,['Piede']);
+// 3 players + settle
+const r3={...round,absent:'Joël'};
+const pay=settle(r3,{inho:300,Piede:300,JoJo:900},['JoJo']);
+assert.deepEqual(pay,{inho:300,Piede:300,JoJo:1200,'Joël':500});
+// 3 players: dealer plays, opponents get points
+r=computeRound(r3,[G({kind:'spiel',declarer:'inho',type:'pik',spitzen:1,won:true,kontra:true})]);
+assert.deepEqual(r.rows[0].deltas,{Piede:44,JoJo:44}); assert.equal(r.next.mode,'bock'); assert.equal(r.next.remaining,3);
+console.log('alle Tests ok');
