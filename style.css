@@ -174,3 +174,5 @@ table.block { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
 .block .sym { font-size: 14px; }
 .block .sym.herz, .block .sym.karo { color: #e5352b; }
 .block tr[data-action]:active td { background: var(--cell-press); }
+.block tr.next td { color: var(--tint); font-size: 12px; font-weight: 600; border-top: 1px dashed var(--sep); }
+.block tr.next td.sp { color: var(--label2); font-weight: 500; }

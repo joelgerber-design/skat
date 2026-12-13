@@ -1,9 +1,9 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, SCHOTT_CENTS, jungfrauenOf,
-} from './logic.js?v=14';
-import { createStore, RoundActiveError } from './store.js?v=14';
-import { abortPasswordHash } from './config.js?v=14';
+} from './logic.js?v=15';
+import { createStore, RoundActiveError } from './store.js?v=15';
+import { abortPasswordHash } from './config.js?v=15';
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -158,7 +158,7 @@ function renderActive() {
 }
 
 function renderGameList(c, editable, round = S.round) {
-  if (!c.rows.length) return '';
+  if (!c.rows.length && !editable) return '';
   const cols = activePlayers(round);
   const head = `<tr><th class="s">S</th>${cols.map((p) => `<th>${esc(p)}</th>`).join('')}<th class="sp">Spiele</th><th class="b">B</th></tr>`;
   const body = c.rows.map((row, i) => {
@@ -182,7 +182,15 @@ function renderGameList(c, editable, round = S.round) {
     const attrs = editable ? ` data-action="edit" data-arg="${esc(g.id)}"` : '';
     return `<tr${attrs}><td class="s">${i + 1}</td>${cells}<td class="sp ${cls}">${label}</td><td class="b">${b}</td></tr>`;
   }).join('');
-  return `<div class="section-h">Block</div><div class="block-wrap"><table class="block">${head}${body}</table></div>
+  // Vorschau auf das nächste Spiel: wer gibt, hört, sagt (ohne Wert)
+  let preview = '';
+  if (editable && round.status === 'active') {
+    const R = c.next.roles;
+    const lab = (p) => p === R.geben ? 'gibt' : p === R.hoeren ? 'hört' : p === R.sagen ? 'sagt' : p === R.weitersagen ? 'weiter' : '';
+    const b = c.next.mode === 'bock' ? 'B' : c.next.mode === 'ramsch' ? 'R' : '';
+    preview = `<tr class="next" data-action="add"><td class="s">${c.rows.length + 1}</td>${cols.map((p) => `<td class="${p === R.geben ? 'deal' : ''}">${lab(p)}</td>`).join('')}<td class="sp">nächstes</td><td class="b">${b}</td></tr>`;
+  }
+  return `<div class="section-h">Block</div><div class="block-wrap"><table class="block">${head}${body}${preview}</table></div>
     <p class="section-f">Grau = Geber. Unterstrichen = Alleinspieler. Rot = verloren. ${editable ? 'Zeile antippen zum Ändern.' : ''}</p>`;
 }
 
