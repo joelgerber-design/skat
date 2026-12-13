@@ -1,9 +1,9 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, SCHOTT_CENTS,
-} from './logic.js?v=8';
-import { createStore, RoundActiveError } from './store.js?v=8';
-import { abortPasswordHash } from './config.js?v=8';
+} from './logic.js?v=9';
+import { createStore, RoundActiveError } from './store.js?v=9';
+import { abortPasswordHash } from './config.js?v=9';
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -211,7 +211,7 @@ function renderRanking() {
   const detail = (s) => mode === 'verlust' ? `${s.lossCount} ${s.lossCount === 1 ? 'Spiel' : 'Spiele'} verloren`
     : mode === 'schott' ? `${s.schottCount} ${s.schottCount === 1 ? 'Schottrunde' : 'Schottrunden'}`
     : mode === 'spiele' ? `${s.rounds} Runden · ${s.lost}× verloren`
-    : [`Spiele ${euro(s.points)}`, S.incLoss && `Verlust ${euro(s.lossCents)}`, S.incSchott && `Schott ${euro(s.schottCents)}`].filter(Boolean).join(' · ');
+    : [`${s.lost}× Runde verloren`, S.incLoss && `${s.lossCount} Verlust`, S.incSchott && `${s.schottCount} Schott`].filter(Boolean).join(' · ');
   const rows = list.map((s, i) => `<button class="row chev" data-action="player" data-arg="${esc(s.player)}">
       <span class="rank">${i + 1}</span>
       <div class="main"><div class="t">${esc(s.player)}</div><div class="s">${detail(s)}</div></div>
