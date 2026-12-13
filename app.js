@@ -1,9 +1,9 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, SCHOTT_CENTS, jungfrauenOf,
-} from './logic.js?v=19';
-import { createStore, RoundActiveError } from './store.js?v=19';
-import { abortPasswordHash } from './config.js?v=19';
+} from './logic.js?v=20';
+import { createStore, RoundActiveError } from './store.js?v=20';
+import { abortPasswordHash } from './config.js?v=20';
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -344,11 +344,13 @@ function openSchottSheet() {
     openSheet(`${nav('Shot', `<button class="navbtn bold" id="go" ${f.player ? '' : 'disabled'}>Eintragen</button>`)}
       <div class="lbl">Für wen?</div>${seg('player', PLAYERS.map((p) => [p, esc(p)]), f.player, 'big')}
       <div class="lbl">Grund</div>
-      <div class="group"><label class="row"><input class="field" style="text-align:left" id="reason" placeholder="z. B. Karte auf dem Boden" value="${esc(f.reason)}"></label></div>
+      ${seg('reason', ['Karte auf dem Boden', 'Verworfen', 'Vergeben'].map((x) => [x, x]), f.reason)}
+      <div class="group" style="margin-top:8px"><label class="row"><input class="field" style="text-align:left" id="reason" placeholder="oder anderer Grund" value="${['Karte auf dem Boden', 'Verworfen', 'Vergeben'].includes(f.reason) ? '' : esc(f.reason)}"></label></div>
       <p class="section-f">${f.player ? `Zählt erst, wenn ${esc(names(required))} auf ${required.length === 1 ? 'seinem' : 'ihren'} Handy${required.length === 1 ? '' : 's'} bestätigt ${required.length === 1 ? 'hat' : 'haben'}${required.includes(me) ? ' (du bestätigst automatisch)' : ''}. Wert ${euro(SCHOTT_CENTS)}.` : `Ein Shot kostet ${euro(SCHOTT_CENTS)}.`}</p>`, (root) => {
-      bindCommon(root, f, () => { f.reason = $('#reason', root).value; draw(); });
+      bindCommon(root, f, draw);
+      $('#reason', root).addEventListener('input', (e) => { f.reason = e.target.value; root.querySelectorAll('[data-seg=reason] button').forEach((b) => b.classList.remove('on')); });
       $('#go', root).addEventListener('click', async () => {
-        f.reason = $('#reason', root).value.trim();
+        f.reason = (f.reason || '').trim();
         const confirmations = required.includes(me) ? { [me]: Date.now() } : {};
         const done = required.every((p) => confirmations[p]);
         await store.addSchott({ player: f.player, reason: f.reason, createdAt: Date.now(), createdBy: who(), roundId: S.round?.id || null,

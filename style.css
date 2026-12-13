@@ -199,3 +199,4 @@ table.block { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
 .score.compact .r { display: flex; align-items: baseline; gap: 8px; }
 .score.compact .big { font-size: 24px; }
 .score.compact .left { margin: 0; min-width: 62px; text-align: right; }
+.seg[data-seg=reason] button { font-size: 13px; }
