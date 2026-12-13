@@ -1,9 +1,9 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, SCHOTT_CENTS, jungfrauenOf,
-} from './logic.js?v=21';
-import { createStore, RoundActiveError } from './store.js?v=21';
-import { abortPasswordHash } from './config.js?v=21';
+} from './logic.js?v=22';
+import { createStore, RoundActiveError } from './store.js?v=22';
+import { abortPasswordHash } from './config.js?v=22';
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -46,7 +46,7 @@ function rolePills(R, p, short = false) {
 
 // ------------------------------------------------------------------ Zustand
 const S = { page: 'runde', state: null, round: null, games: [], rounds: [], log: [], calc: null, detail: null, unsub: [],
-  schott: [], season: null, rank: 'gesamt', incLoss: true, incSchott: true, player: null };
+  schott: [], season: null, evening: null, rank: 'gesamt', incLoss: true, incSchott: true, player: null };
 let store;
 const liveGames = (games) => games.filter((g) => !g.deleted);
 
@@ -84,8 +84,13 @@ async function main() {
     $('#view').innerHTML = `<p class="empty">Keine Verbindung: ${esc(e.message)}</p>`; return;
   }
   let currentId;
+  let evId = null; let evUnsub = null;
   store.onState((st) => {
     S.state = st;
+    if ((st.eveningId || null) !== evId) {
+      evId = st.eveningId || null; evUnsub?.(); S.evening = null;
+      if (evId) evUnsub = store.onEvening(evId, (e) => { S.evening = e; render(); });
+    }
     const id = st.activeRoundId || S.round?.id || null;
     if (id !== currentId) { currentId = id; subscribeRound(id); } else render();
   });
@@ -129,7 +134,7 @@ function render() {
   else {
     const r = S.round;
     if (r?.status === 'active') { html = renderActive(); dockHtml = `<button class="btn" data-action="add">${S.calc.next.mode === 'ramsch' ? 'Ramsch eintragen' : 'Spiel eintragen'}</button>`; }
-    else { html = renderIdle(); dockHtml = '<button class="btn" data-action="start">Neue Runde</button>'; }
+    else { html = renderIdle(); dockHtml = `<button class="btn" data-action="start">${S.state?.eveningId ? 'Nächste Runde' : 'Neuer Abend'}</button>`; }
   }
   v.innerHTML = renderPendingSchott() + html;
   dock.innerHTML = dockHtml; dock.classList.toggle('hidden', !dockHtml);
@@ -160,7 +165,7 @@ function renderActive() {
     ? `<span class="capsule ${c.next.mode}">${c.next.mode === 'bock' ? 'Bock' : 'Ramsch'} · noch ${c.next.remaining}</span>` : '';
   return `
     <div class="head">
-      <h1 class="large">Runde</h1>
+      <h1 class="large">Runde${r.roundNo ? ` ${r.roundNo}` : ''}</h1>
       <div class="head-r">
         <div class="sub">bis ${r.limit} · seit ${fmtTime(r.startedAt)}</div>
         <div>${phase}<button class="mini-toggle" data-action="order" data-arg="${order === 'rolle' ? 'punkte' : 'rolle'}">↕ ${order === 'rolle' ? 'Rolle' : 'Punkte'}</button></div>
@@ -169,6 +174,7 @@ function renderActive() {
     <div class="group">${rows}${absent}</div>
     ${demoNote()}
     ${renderGameList(c, true)}
+    ${renderEvening(r.eveningId, true)}
     <div class="section-h">&nbsp;</div>
     <div class="group">
       <button class="row chev" data-action="log"><span class="main t">Änderungen</span></button>
@@ -213,19 +219,43 @@ function renderGameList(c, editable, round = S.round) {
     <p class="section-f">Grau = Geber. Unterstrichen = Alleinspieler. Rot = verloren. ${editable ? 'Zeile antippen zum Ändern.' : ''}</p>`;
 }
 
+function renderEvening(eveningId, compact = false) {
+  if (!eveningId) return '';
+  const rounds = S.rounds.filter((r) => r.eveningId === eveningId && r.status === 'finished').sort((a, b) => a.startedAt - b.startedAt);
+  if (!rounds.length) return '';
+  const tot = {};
+  for (const r of rounds) for (const [p, v] of Object.entries(r.payments || {})) tot[p] = (tot[p] || 0) + v;
+  const sum = Object.values(tot).reduce((a, b) => a + b, 0);
+  const players = Object.keys(tot).sort((a, b) => tot[a] - tot[b]);
+  const perRound = compact ? '' : rounds.map((r) => `<button class="row chev" data-action="detail" data-arg="${esc(r.id)}"><div class="main">
+      <div class="t">Runde ${r.roundNo || ''}</div><div class="s">${esc(names(r.losers || []))} verliert${r.jungfrauen?.length ? ` · Jungfrau ${esc(names(r.jungfrauen))}` : ''}</div></div>
+      <div class="r">${euro(Object.values(r.payments || {}).reduce((a, b) => a + b, 0))}</div></button>`).join('');
+  return `<div class="section-h">Abend bisher · ${rounds.length} ${rounds.length === 1 ? 'Runde' : 'Runden'}</div>
+    <div class="group">${players.map((p) => `<div class="row${compact ? ' tight' : ''}"><span class="main t">${esc(p)}</span><span class="r"><b style="color:var(--label)">${euro(tot[p])}</b></span></div>`).join('')}
+      <div class="row${compact ? ' tight' : ''}"><span class="main t">Kasse</span><span class="r"><b style="color:var(--tint)">${euro(sum)}</b></span></div></div>
+    ${perRound ? `<div class="section-h">Runden heute</div><div class="group">${perRound}</div>` : ''}`;
+}
+
 function renderIdle() {
-  const r = S.round;
-  const hdr = `<div class="navbar"></div><h1 class="large">Skat</h1>
-    <p class="sub">Heute bis ${limitFor(Date.now())}</p>${demoNote()}`;
-  if (!r) return hdr + '<div class="empty"><div class="icon">♣</div><p>Noch keine Runde.<br>Gut Blatt!</p></div>';
-  return hdr + renderResult(r);
+  const r = S.round; const ev = S.state?.eveningId ? S.evening : null;
+  if (ev) {
+    return `<div class="head"><h1 class="large">Abend</h1><div class="head-r"><div class="sub">seit ${fmtTime(ev.startedAt)} · Grenze jetzt ${limitFor(Date.now())}</div></div></div>
+      ${demoNote()}
+      ${r && r.eveningId === ev.id ? renderResult(r) : ''}
+      ${renderEvening(ev.id)}
+      <div class="group" style="margin-top:22px"><button class="row center" data-action="endEvening"><span class="t" style="color:var(--red)">Abend beenden</span></button></div>
+      <p class="section-f">Danach startet die nächste Runde einen neuen Abend.</p>`;
+  }
+  const hdr = `<div class="head"><h1 class="large">Skat</h1><div class="head-r"><div class="sub">Heute bis ${limitFor(Date.now())}</div></div></div>${demoNote()}`;
+  if (!r) return hdr + '<div class="empty"><div class="icon">♣</div><p>Noch kein Abend.<br>Gut Blatt!</p></div>';
+  return hdr + renderResult(r) + (r.eveningId ? renderEvening(r.eveningId) : '');
 }
 
 function renderResult(r) {
   if (r.status === 'aborted') return `<div class="section-h">Letzte Runde</div><div class="group"><div class="row"><div class="main"><div class="t">Abgebrochen</div><div class="s">${fmtDate(r.endedAt)} · ${esc(r.endedBy?.by)}</div></div></div></div>`;
   const pay = r.payments || {}; const losers = r.losers || [];
   const sum = Object.values(pay).reduce((a, b) => a + b, 0);
-  return `<div class="section-h">Letzte Runde · ${fmtDate(r.endedAt)}</div>
+  return `<div class="section-h">${r.roundNo ? `Runde ${r.roundNo}` : 'Letzte Runde'} · ${fmtDate(r.endedAt)}</div>
     <div class="group">
       <div class="row"><div class="main"><div class="result-h">${esc(names(losers))} verliert</div><div class="s">Grenze ${r.limit}${r.jungfrauen?.length ? ` · Jungfrau: ${esc(names(r.jungfrauen))}, alle anderen zählen doppelt` : ''}</div></div></div>
       ${r.seats.map((p) => `<div class="row${losers.includes(p) ? ' danger' : ''}">
@@ -382,6 +412,12 @@ const actions = {
   history: () => { detailUnsub.forEach((u) => u()); S.page = 'rangliste'; render(); scrollTo(0, 0); },
   player: (p) => { S.player = p; S.page = 'player'; render(); scrollTo(0, 0); },
   rank: (m) => { S.rank = m; render(); },
+  endEvening: async (_, ) => {
+    const b = document.querySelector('[data-action=endEvening]');
+    if (!b.dataset.armed) { b.dataset.armed = '1'; b.querySelector('.t').textContent = 'Wirklich Abend beenden?'; return; }
+    try { await store.endEvening(S.state.eveningId, who()); toast('Abend beendet. Gute Nacht!'); }
+    catch (e) { toast(e instanceof RoundActiveError ? 'Erst die laufende Runde beenden' : 'Fehler: ' + e.message); }
+  },
   order: (v) => { localStorage.setItem('skat-order', v); render(); },
   schott: openSchottSheet,
   vote: async (arg) => { const [id, yes] = arg.split('|'); const me = identity().name; await store.voteSchott(id, me, yes === '1'); toast(yes === '1' ? 'Bestätigt' : 'Abgelehnt'); },

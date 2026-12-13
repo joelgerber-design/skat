@@ -200,3 +200,4 @@ table.block { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
 .score.compact .big { font-size: 24px; }
 .score.compact .left { margin: 0; min-width: 62px; text-align: right; }
 .seg[data-seg=reason] button { font-size: 13px; }
+.row.tight { min-height: 0; padding: 7px 16px; }

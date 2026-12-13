@@ -1,6 +1,6 @@
 // Datenspeicher: Firebase Firestore (geteilt, live) oder localStorage (Demo ohne Konfiguration).
 // Beide liefern dieselbe Schnittstelle.
-import { firebaseConfig } from './config.js?v=21';
+import { firebaseConfig } from './config.js?v=22';
 
 const FB = 'https://www.gstatic.com/firebasejs/13.5.0/';
 
@@ -43,15 +43,34 @@ async function createFirebaseStore() {
       const ref = fs.doc(fs.collection(db, 'rounds'));
       await fs.runTransaction(db, async (tx) => {
         const st = await tx.get(stateRef);
-        const activeId = st.exists() ? st.data().activeRoundId : null;
-        if (activeId) {
-          const cur = await tx.get(roundRef(activeId));
+        const sd = st.exists() ? st.data() : {};
+        if (sd.activeRoundId) {
+          const cur = await tx.get(roundRef(sd.activeRoundId));
           if (cur.exists() && cur.data().status === 'active') throw new RoundActiveError();
         }
-        tx.set(ref, round);
-        tx.set(stateRef, { activeRoundId: ref.id });
+        // Abend: neue Runde gehört zum laufenden Abend, sonst beginnt ein neuer Abend.
+        let evRef = sd.eveningId ? fs.doc(db, 'evenings', sd.eveningId) : null;
+        let ev = evRef ? await tx.get(evRef) : null;
+        if (!ev || !ev.exists() || ev.data().endedAt) { evRef = fs.doc(fs.collection(db, 'evenings')); ev = null; }
+        const roundNo = (ev ? ev.data().roundCount || 0 : 0) + 1;
+        if (ev) tx.update(evRef, { roundCount: roundNo });
+        else tx.set(evRef, { startedAt: round.startedAt, roundCount: 1, startedBy: round.startedBy || null });
+        tx.set(ref, { ...round, eveningId: evRef.id, roundNo });
+        tx.set(stateRef, { activeRoundId: ref.id, eveningId: evRef.id });
       });
       return ref.id;
+    },
+    onEvening(id, cb) { return fs.onSnapshot(fs.doc(db, 'evenings', id), (s) => cb(s.exists() ? { id: s.id, ...s.data() } : null)); },
+    async endEvening(id, by) {
+      await fs.runTransaction(db, async (tx) => {
+        const st = await tx.get(stateRef); const sd = st.exists() ? st.data() : {};
+        if (sd.activeRoundId) {
+          const cur = await tx.get(roundRef(sd.activeRoundId));
+          if (cur.exists() && cur.data().status === 'active') throw new RoundActiveError();
+        }
+        tx.update(fs.doc(db, 'evenings', id), { endedAt: Date.now(), endedBy: by });
+        tx.set(stateRef, { activeRoundId: null, eveningId: null });
+      });
     },
     async addGame(roundId, game) {
       // Laufende Nummer per Transaktion, damit zwei Handys gleichzeitig nicht kollidieren.
@@ -74,7 +93,7 @@ async function createFirebaseStore() {
         const st = await tx.get(stateRef);
         if (!r.exists() || r.data().status !== 'active') return false;
         tx.update(roundRef(roundId), patch);
-        if (st.exists() && st.data().activeRoundId === roundId) tx.set(stateRef, { activeRoundId: null });
+        if (st.exists() && st.data().activeRoundId === roundId) tx.set(stateRef, { ...st.data(), activeRoundId: null });
         return true;
       });
     },
@@ -124,7 +143,17 @@ function createLocalStore() {
       const a = db.state.activeRoundId;
       if (a && db.rounds[a]?.status === 'active') throw new RoundActiveError();
       const id = uid();
-      db.rounds[id] = round; db.state.activeRoundId = id; save(db); return id;
+      db.evenings ||= {};
+      let ev = db.state.eveningId && db.evenings[db.state.eveningId];
+      if (!ev || ev.endedAt) { db.state.eveningId = uid(); ev = db.evenings[db.state.eveningId] = { startedAt: round.startedAt, roundCount: 0 }; }
+      ev.roundCount += 1;
+      db.rounds[id] = { ...round, eveningId: db.state.eveningId, roundNo: ev.roundCount }; db.state.activeRoundId = id; save(db); return id;
+    },
+    onEvening: (id, cb) => sub((db) => cb(db.evenings?.[id] ? { id, ...db.evenings[id] } : null)),
+    async endEvening(id, by) {
+      const db = load(); const a = db.state.activeRoundId;
+      if (a && db.rounds[a]?.status === 'active') throw new RoundActiveError();
+      Object.assign(db.evenings[id], { endedAt: Date.now(), endedBy: by }); db.state = { activeRoundId: null, eveningId: null }; save(db);
     },
     async addGame(rid, game) {
       const db = load(); const r = db.rounds[rid];

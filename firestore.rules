@@ -11,6 +11,9 @@ service cloud.firestore {
         allow read, create, update: if true;
       }
     }
+    match /evenings/{eveningId} {
+      allow read, create, update: if true;
+    }
     match /schott/{schottId} {
       allow read, create, update: if true;
     }
