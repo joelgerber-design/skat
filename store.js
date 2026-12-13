@@ -1,6 +1,6 @@
 // Datenspeicher: Firebase Firestore (geteilt, live) oder localStorage (Demo ohne Konfiguration).
 // Beide liefern dieselbe Schnittstelle.
-import { firebaseConfig } from './config.js?v=13';
+import { firebaseConfig } from './config.js?v=14';
 
 const FB = 'https://www.gstatic.com/firebasejs/13.5.0/';
 
@@ -69,12 +69,13 @@ async function createFirebaseStore() {
       await fs.updateDoc(fs.doc(db, 'rounds', roundId, 'games', gameId), patch);
     },
     async endRound(roundId, patch) {
-      await fs.runTransaction(db, async (tx) => {
+      return fs.runTransaction(db, async (tx) => {
         const r = await tx.get(roundRef(roundId));
         const st = await tx.get(stateRef);
-        if (!r.exists() || r.data().status !== 'active') return;
+        if (!r.exists() || r.data().status !== 'active') return false;
         tx.update(roundRef(roundId), patch);
         if (st.exists() && st.data().activeRoundId === roundId) tx.set(stateRef, { activeRoundId: null });
+        return true;
       });
     },
     async log(entry) { await fs.addDoc(fs.collection(db, 'log'), entry); },
@@ -133,9 +134,9 @@ function createLocalStore() {
     },
     async updateGame(rid, gid, patch) { const db = load(); Object.assign(db.games[rid][gid], patch); save(db); },
     async endRound(rid, patch) {
-      const db = load(); if (db.rounds[rid]?.status !== 'active') return;
+      const db = load(); if (db.rounds[rid]?.status !== 'active') return false;
       Object.assign(db.rounds[rid], patch);
-      if (db.state.activeRoundId === rid) db.state.activeRoundId = null; save(db);
+      if (db.state.activeRoundId === rid) db.state.activeRoundId = null; save(db); return true;
     },
     async log(entry) { const db = load(); db.log.push({ id: uid(), ...entry }); save(db); },
     onSchott: (cb) => sub((db) => cb(Object.entries(db.schott || {}).map(([id, x]) => ({ id, ...x })).sort((a, b) => b.createdAt - a.createdAt))),

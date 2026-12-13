@@ -158,13 +158,20 @@ export function computeRound(round, games) {
 /** Abrechnung am Rundenende: alle zahlen ihren Stand, Verlierer +3 €, Fehlender den Durchschnitt. */
 export function settle(round, totals, losers) {
   const active = activePlayers(round);
+  // Jungfrau: wer die ganze Runde 0 Punkte hat. Dann zählen die Stände aller anderen doppelt.
+  const jungfrauen = jungfrauenOf(round, totals);
+  const factor = jungfrauen.length ? 2 : 1;
   const pay = {};
-  for (const p of active) pay[p] = totals[p] + (losers.includes(p) ? LOSER_PENALTY : 0);
+  for (const p of active) pay[p] = totals[p] * factor + (losers.includes(p) ? LOSER_PENALTY : 0);
   if (round.absent) {
-    const avg = active.reduce((s, p) => s + totals[p], 0) / active.length;
+    const avg = active.reduce((s, p) => s + totals[p] * factor, 0) / active.length;
     pay[round.absent] = Math.round(avg);
   }
   return pay;
+}
+
+export function jungfrauenOf(round, totals) {
+  return activePlayers(round).filter((p) => (totals[p] || 0) === 0);
 }
 
 export function euro(cents) {

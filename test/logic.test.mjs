@@ -70,3 +70,11 @@ console.log('alle Tests ok');
   assert.equal(baseValue({type:'null',ouvert:true}),46);
   console.log('Eingepasst/Hirsch ok');
 }
+{
+  const { settle, jungfrauenOf } = await import('../logic.js');
+  const round={seats:['inho','Piede','JoJo','Joël'],absent:null};
+  const t={inho:0,Piede:200,JoJo:520,'Joël':100};
+  assert.deepEqual(jungfrauenOf(round,t),['inho']);
+  assert.deepEqual(settle(round,t,['JoJo']),{inho:0,Piede:400,JoJo:1340,'Joël':200});
+  console.log('Jungfrau ok');
+}
