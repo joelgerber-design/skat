@@ -1,9 +1,9 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, SCHOTT_CENTS,
-} from './logic.js?v=12';
-import { createStore, RoundActiveError } from './store.js?v=12';
-import { abortPasswordHash } from './config.js?v=12';
+} from './logic.js?v=13';
+import { createStore, RoundActiveError } from './store.js?v=13';
+import { abortPasswordHash } from './config.js?v=13';
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -173,7 +173,7 @@ function renderGameList(c, editable, round = S.round) {
       const changed = p in row.deltas;
       const dealer = p === row.dealer;
       const isDecl = g.kind === 'spiel' && p === g.declarer;
-      return `<td class="${dealer ? 'deal' : ''}${changed ? ' ch' : ''}${isDecl ? ' decl' : ''}">${changed || i === 0 ? row.totals[p] : (i === 0 ? 0 : '')}</td>`;
+      return `<td class="${dealer ? 'deal' : ''}${changed ? ' ch' : ''}${isDecl ? ' decl' : ''}">${changed || isDecl || i === 0 ? row.totals[p] : ''}</td>`;
     }).join('');
     const attrs = editable ? ` data-action="edit" data-arg="${esc(g.id)}"` : '';
     return `<tr${attrs}><td class="s">${i + 1}</td>${cells}<td class="sp ${cls}">${label}</td><td class="b">${b}</td></tr>`;
