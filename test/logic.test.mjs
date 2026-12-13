@@ -75,6 +75,6 @@ console.log('alle Tests ok');
   const round={seats:['inho','Piede','JoJo','Joël'],absent:null};
   const t={inho:0,Piede:200,JoJo:520,'Joël':100};
   assert.deepEqual(jungfrauenOf(round,t),['inho']);
-  assert.deepEqual(settle(round,t,['JoJo']),{inho:0,Piede:400,JoJo:1340,'Joël':200});
+  assert.deepEqual(settle(round,t,['JoJo']),{inho:0,Piede:400,JoJo:1640,'Joël':200});
   console.log('Jungfrau ok');
 }

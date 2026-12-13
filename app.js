@@ -1,9 +1,9 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, SCHOTT_CENTS, jungfrauenOf,
-} from './logic.js?v=15';
-import { createStore, RoundActiveError } from './store.js?v=15';
-import { abortPasswordHash } from './config.js?v=15';
+} from './logic.js?v=16';
+import { createStore, RoundActiveError } from './store.js?v=16';
+import { abortPasswordHash } from './config.js?v=16';
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -210,7 +210,7 @@ function renderResult(r) {
     <div class="group">
       <div class="row"><div class="main"><div class="result-h">${esc(names(losers))} verliert</div><div class="s">Grenze ${r.limit}${r.jungfrauen?.length ? ` · Jungfrau: ${esc(names(r.jungfrauen))}, alle anderen zählen doppelt` : ''}</div></div></div>
       ${r.seats.map((p) => `<div class="row${losers.includes(p) ? ' danger' : ''}">
-        <div class="main"><div class="t">${esc(p)}</div><div class="s">${p === r.absent ? 'fehlte · Durchschnitt' : (r.jungfrauen || []).includes(p) ? 'Jungfrau · 0 Punkte · 1 Shot' : `${r.totals?.[p] ?? 0}${r.jungfrauen?.length ? ' × 2' : ''}${losers.includes(p) ? ' + 300' : ''}`}</div></div>
+        <div class="main"><div class="t">${esc(p)}</div><div class="s">${p === r.absent ? 'fehlte · Durchschnitt' : (r.jungfrauen || []).includes(p) ? 'Jungfrau · 0 Punkte · 1 Shot' : (r.jungfrauen?.length ? `(${r.totals?.[p] ?? 0}${losers.includes(p) ? ' + 300' : ''}) × 2` : `${r.totals?.[p] ?? 0}${losers.includes(p) ? ' + 300' : ''}`)}</div></div>
         <div class="r"><b style="color:var(--label)">${euro(pay[p] || 0)}</b></div></div>`).join('')}
       <div class="row"><div class="main t">Kasse</div><div class="r"><b style="color:var(--tint)">${euro(sum)}</b></div></div>
     </div>`;
