@@ -1,6 +1,6 @@
 // Datenspeicher: Firebase Firestore (geteilt, live) oder localStorage (Demo ohne Konfiguration).
 // Beide liefern dieselbe Schnittstelle.
-import { firebaseConfig } from './config.js?v=9';
+import { firebaseConfig } from './config.js?v=10';
 
 const FB = 'https://www.gstatic.com/firebasejs/13.5.0/';
 

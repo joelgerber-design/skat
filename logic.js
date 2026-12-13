@@ -27,6 +27,7 @@ export function normalizeSpiel(g) {
   if (s.type === 'null') {
     s.schneider = s.schwarz = s.schneiderAngesagt = s.schwarzAngesagt = false;
     if (s.ouvert === undefined) s.ouvert = false;
+    if (s.ouvert) s.kontra = s.re = s.hirsch = false; // Null ouvert: kein Kontra
     return s;
   }
   if (s.ouvert) { s.schwarzAngesagt = true; s.hand = true; }
@@ -63,7 +64,7 @@ export function activePlayers(round) {
 
 /** Löst dieses Spiel Bock aus? (Eingepasst, verlorenes Kontra, Grand Hand) */
 export function triggersBock(game) {
-  if (game.kind === 'eingepasst') return true;
+  if (game.kind === 'eingepasst' || game.eingepasst) return true;
   if (game.kind !== 'spiel') return false;
   if (game.type === 'grand' && game.hand) return true;
   if (game.kontra && game.won) return true; // Kontra gesagt, Alleinspieler gewinnt trotzdem
@@ -97,6 +98,7 @@ export function computeRound(round, games) {
       value = baseValue(g);
       if (g.kontra) mult *= 2;
       if (g.re) mult *= 2;
+      if (g.hirsch) mult *= 2;
       if (mode === 'bock') mult *= 2;
       const pts = value * mult;
       if (g.won) {
@@ -114,8 +116,10 @@ export function computeRound(round, games) {
 
     for (const [p, d] of Object.entries(deltas)) totals[p] = (totals[p] || 0) + d;
 
+    // Eingepasst: es wird ein Ramsch gespielt und derselbe Geber gibt nochmal.
+    const sameDealer = !!game.eingepasst;
     // Bock/Ramsch-Warteschlange fortschreiben
-    if (queue[0]) {
+    if (queue[0] && !sameDealer) {
       queue[0].remaining -= 1;
       if (queue[0].remaining <= 0) queue.shift();
     }
@@ -123,7 +127,7 @@ export function computeRound(round, games) {
     if (trig) queue.push({ mode: 'bock', remaining: n }, { mode: 'ramsch', remaining: n });
 
     rows.push({ game, dealer, playing, mode, value, mult, deltas, totals: { ...totals }, triggersBock: trig });
-    dealerIdx += 1;
+    if (!sameDealer) dealerIdx += 1;
 
     const maxScore = Math.max(...active.map((p) => totals[p]));
     if (maxScore > round.limit) {
@@ -171,8 +175,9 @@ export function euro(cents) {
 export function describe(game) {
   if (game.kind === 'eingepasst') return 'Eingepasst';
   if (game.kind === 'ramsch') {
-    if (game.durchmarsch) return `Ramsch · Durchmarsch ${game.durchmarsch}`;
-    return `Ramsch · ${game.loser} ${game.augen} Augen${game.jungfrau ? ' · Jungfrau' : ''}`;
+    const pre = game.eingepasst ? 'Eingepasst, Ramsch' : 'Ramsch';
+    if (game.durchmarsch) return `${pre} · Durchmarsch ${game.durchmarsch}`;
+    return `${pre} · ${game.loser} ${game.augen} Augen${game.jungfrau ? ' · Jungfrau' : ''}`;
   }
   const g = normalizeSpiel(game);
   const parts = [SUITS[g.type].label];
@@ -183,14 +188,15 @@ export function describe(game) {
   else if (g.schwarz) parts.push('Schwarz');
   else if (g.schneider) parts.push('Schneider');
   if (g.ouvert) parts.push('Ouvert');
-  if (g.re) parts.push('Re');
+  if (g.hirsch) parts.push('Hirsch');
+  else if (g.re) parts.push('Re');
   else if (g.kontra) parts.push('Kontra');
   if (g.manualValue) parts.push(`Wert ${g.manualValue}`);
   return parts.join(' · ');
 }
 
 export const LOSS_GAME_CENTS = 50;   // Verlustspiel
-export const SCHOTT_CENTS = 1000;    // Schottrunde
+export const SCHOTT_CENTS = 1000;    // Shot (Strafe für Fehler)
 
 /** Verlorene eigene Spiele je Spieler (nur Alleinspieler, kein Ramsch/Eingepasst). */
 export function lossGamesOf(games) {

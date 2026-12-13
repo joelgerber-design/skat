@@ -61,3 +61,12 @@ console.log('alle Tests ok');
   assert.equal(st['Joël'].points,1300); assert.equal(st['Joël'].schottCount,1);
   console.log('Rangliste ok');
 }
+{
+  const round={seats:['inho','Piede','JoJo','Joël'],absent:null,firstDealer:'inho',limit:514};
+  const r=computeRound(round,[{id:1,kind:'ramsch',eingepasst:true,loser:'Piede',augen:60}]);
+  assert.equal(r.next.dealer,'inho'); assert.equal(r.totals.Piede,60); assert.equal(r.next.mode,'bock'); assert.equal(r.next.remaining,4);
+  const h=computeRound(round,[{id:1,kind:'spiel',declarer:'Piede',type:'kreuz',spitzen:1,won:false,kontra:true,re:true,hirsch:true}]);
+  assert.equal(h.totals.Piede,24*8*2);
+  assert.equal(baseValue({type:'null',ouvert:true}),46);
+  console.log('Eingepasst/Hirsch ok');
+}

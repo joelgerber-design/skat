@@ -1,9 +1,9 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, SCHOTT_CENTS,
-} from './logic.js?v=9';
-import { createStore, RoundActiveError } from './store.js?v=9';
-import { abortPasswordHash } from './config.js?v=9';
+} from './logic.js?v=10';
+import { createStore, RoundActiveError } from './store.js?v=10';
+import { abortPasswordHash } from './config.js?v=10';
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -161,7 +161,7 @@ function renderGameList(c, editable) {
     let sub = '';
     if (g.kind === 'spiel') sub = `<span class="${g.won ? 'won' : 'lost'}">${esc(g.declarer)} ${g.won ? 'gewonnen' : 'verloren'}</span>`;
     else if (g.kind === 'eingepasst') sub = 'löst Bock aus';
-    else sub = 'Ramsch';
+    else sub = g.eingepasst ? 'Eingepasst · gleicher Geber' : 'Ramsch';
     const groups = {};
     for (const [p, d] of Object.entries(row.deltas)) (groups[d] ||= []).push(p);
     const right = Object.entries(groups).map(([d, ps]) => `+${d} <small>${esc(ps.join(', '))}</small>`).join('<br>') || '<small>–</small>';
@@ -209,9 +209,9 @@ function renderRanking() {
   const st = currentStandings(); const mode = S.rank;
   const list = Object.values(st).sort((a, b) => amountFor(a, mode) - amountFor(b, mode));
   const detail = (s) => mode === 'verlust' ? `${s.lossCount} ${s.lossCount === 1 ? 'Spiel' : 'Spiele'} verloren`
-    : mode === 'schott' ? `${s.schottCount} ${s.schottCount === 1 ? 'Schottrunde' : 'Schottrunden'}`
+    : mode === 'schott' ? `${s.schottCount} ${s.schottCount === 1 ? 'Shot' : 'Shots'}`
     : mode === 'spiele' ? `${s.rounds} Runden · ${s.lost}× verloren`
-    : [`${s.lost}× Runde verloren`, S.incLoss && `${s.lossCount} Verlust`, S.incSchott && `${s.schottCount} Schott`].filter(Boolean).join(' · ');
+    : [`${s.lost}× Runde verloren`, S.incLoss && `${s.lossCount} Verlust`, S.incSchott && `${s.schottCount} Shots`].filter(Boolean).join(' · ');
   const rows = list.map((s, i) => `<button class="row chev" data-action="player" data-arg="${esc(s.player)}">
       <span class="rank">${i + 1}</span>
       <div class="main"><div class="t">${esc(s.player)}</div><div class="s">${detail(s)}</div></div>
@@ -219,16 +219,16 @@ function renderRanking() {
   const sum = list.reduce((a, s) => a + amountFor(s, mode), 0);
   const toggles = mode === 'gesamt' ? `<div class="group" style="margin-top:12px">
       <label class="row"><span class="main t">Verlustspiele einrechnen</span><span class="switch"><input type="checkbox" data-inc="incLoss" ${S.incLoss ? 'checked' : ''}><i></i></span></label>
-      <label class="row"><span class="main t">Schottrunden einrechnen</span><span class="switch"><input type="checkbox" data-inc="incSchott" ${S.incSchott ? 'checked' : ''}><i></i></span></label>
+      <label class="row"><span class="main t">Shots einrechnen</span><span class="switch"><input type="checkbox" data-inc="incSchott" ${S.incSchott ? 'checked' : ''}><i></i></span></label>
     </div>` : '';
   const rounds = S.rounds.filter((r) => r.status !== 'active' && r.startedAt >= seasonStart(S.season)).map((r) => `
     <button class="row chev" data-action="detail" data-arg="${esc(r.id)}"><div class="main">
       <div class="t">${fmtDate(r.startedAt)}</div>
       <div class="s">${r.status === 'aborted' ? 'abgebrochen' : `${esc(names(r.losers || []))} verliert · ${euro(Object.values(r.payments || {}).reduce((a, b) => a + b, 0))}`}</div>
     </div></button>`).join('');
-  return `<div class="navbar"><span></span><button class="navbtn" data-action="schott">Schottrunde</button></div>
+  return `<div class="navbar"><span></span><button class="navbtn" data-action="schott">Shot</button></div>
     <h1 class="large">Rangliste</h1><p class="sub">Season ${new Date(seasonStart(S.season)).getFullYear()} · wenig zahlen ist gut</p>
-    ${seg('rank', [['gesamt', 'Gesamt'], ['spiele', 'Spiele'], ['verlust', 'Verlust'], ['schott', 'Schott']], mode).replaceAll('type="button"', 'type="button" data-action="rank"').replace(/data-v="(\w+)"/g, 'data-v="$1" data-arg="$1"')}
+    ${seg('rank', [['gesamt', 'Gesamt'], ['spiele', 'Spiele'], ['verlust', 'Verlust'], ['schott', 'Shots']], mode).replaceAll('type="button"', 'type="button" data-action="rank"').replace(/data-v="(\w+)"/g, 'data-v="$1" data-arg="$1"')}
     ${toggles}
     <div class="section-h">&nbsp;</div>
     <div class="group">${rows}<div class="row"><span class="main t">Summe</span><span class="r"><b style="color:var(--tint)">${euro(sum)}</b></span></div></div>
@@ -248,7 +248,7 @@ function renderPlayer() {
     </div><div class="r"><b style="color:${lost ? 'var(--red)' : 'var(--label)'}">${euro(r.payments?.[p] || 0)}</b></div></button>`;
   }).join('');
   const sch = S.schott.filter((x) => x.player === p && x.createdAt >= start && x.status !== 'rejected').map((x) => `<div class="row"><div class="main">
-      <div class="t">${esc(x.reason || 'Schottrunde')}</div><div class="s">${fmtDate(x.createdAt)} · ${x.status === 'confirmed' ? 'bestätigt' : 'wartet auf Bestätigung'}</div></div>
+      <div class="t">${esc(x.reason || 'Shot')}</div><div class="s">${fmtDate(x.createdAt)} · ${x.status === 'confirmed' ? 'bestätigt' : 'wartet auf Bestätigung'}</div></div>
       <div class="r">${euro(SCHOTT_CENTS)}</div></div>`).join('');
   const op = S.season?.opening?.[p];
   return `<div class="navbar"><button class="navbtn" data-action="history">‹ Rangliste</button></div>
@@ -256,13 +256,13 @@ function renderPlayer() {
     <div class="group">
       <div class="row"><span class="main t">Spiele</span><span class="r">${euro(s.points)}</span></div>
       <div class="row"><span class="main t">Verlustspiele</span><span class="r">${s.lossCount} · ${euro(s.lossCents)}</span></div>
-      <div class="row"><span class="main t">Schottrunden</span><span class="r">${s.schottCount} · ${euro(s.schottCents)}</span></div>
+      <div class="row"><span class="main t">Shots</span><span class="r">${s.schottCount} · ${euro(s.schottCents)}</span></div>
       <div class="row"><span class="main t"><b>Gesamt</b></span><span class="r"><b style="color:var(--label)">${euro(s.points + s.lossCents + s.schottCents)}</b></span></div>
     </div>
-    ${op ? `<p class="section-f">Enthält Startstand der Season: ${euro(op.points || 0)}, ${op.lossCount || 0} Verlustspiele, ${op.schott || 0} Schottrunden.</p>` : ''}
+    ${op ? `<p class="section-f">Enthält Startstand der Season: ${euro(op.points || 0)}, ${op.lossCount || 0} Verlustspiele, ${op.schott || 0} Shots.</p>` : ''}
     <div class="section-h">Spielverlauf</div>
     <div class="group">${rows || '<div class="row"><span class="main s">Noch keine Runde in dieser Season</span></div>'}</div>
-    ${sch ? `<div class="section-h">Schottrunden</div><div class="group">${sch}</div>` : ''}`;
+    ${sch ? `<div class="section-h">Shots</div><div class="group">${sch}</div>` : ''}`;
 }
 
 function renderPendingSchott() {
@@ -273,7 +273,7 @@ function renderPendingSchott() {
     const open = x.required.filter((p) => !x.confirmations?.[p]);
     const mine = open.includes(me);
     return `<div class="group alert" style="margin-top:8px"><div class="row"><div class="main">
-        <div class="t"><b>Schottrunde für ${esc(x.player)}</b></div>
+        <div class="t"><b>Shot für ${esc(x.player)}</b></div>
         <div class="s">${esc(x.reason || 'ohne Grund')} · von ${esc(x.createdBy?.by || '?')}</div>
         <div class="s">${mine ? 'Bitte bestätigen' : `Wartet auf ${esc(names(open))}`}</div>
       </div></div>
@@ -291,11 +291,11 @@ function openSchottSheet() {
   const draw = () => {
     const present = S.round?.status === 'active' ? activePlayers(S.round) : PLAYERS;
     const required = present.filter((p) => p !== f.player);
-    openSheet(`${nav('Schottrunde', `<button class="navbtn bold" id="go" ${f.player ? '' : 'disabled'}>Eintragen</button>`)}
+    openSheet(`${nav('Shot', `<button class="navbtn bold" id="go" ${f.player ? '' : 'disabled'}>Eintragen</button>`)}
       <div class="lbl">Für wen?</div>${seg('player', PLAYERS.map((p) => [p, esc(p)]), f.player, 'big')}
       <div class="lbl">Grund</div>
       <div class="group"><label class="row"><input class="field" style="text-align:left" id="reason" placeholder="z. B. Karte auf dem Boden" value="${esc(f.reason)}"></label></div>
-      <p class="section-f">${f.player ? `Zählt erst, wenn ${esc(names(required))} auf ${required.length === 1 ? 'seinem' : 'ihren'} Handy${required.length === 1 ? '' : 's'} bestätigt ${required.length === 1 ? 'hat' : 'haben'}${required.includes(me) ? ' (du bestätigst automatisch)' : ''}. Wert ${euro(SCHOTT_CENTS)}.` : `Eine Schottrunde kostet ${euro(SCHOTT_CENTS)}.`}</p>`, (root) => {
+      <p class="section-f">${f.player ? `Zählt erst, wenn ${esc(names(required))} auf ${required.length === 1 ? 'seinem' : 'ihren'} Handy${required.length === 1 ? '' : 's'} bestätigt ${required.length === 1 ? 'hat' : 'haben'}${required.includes(me) ? ' (du bestätigst automatisch)' : ''}. Wert ${euro(SCHOTT_CENTS)}.` : `Ein Shot kostet ${euro(SCHOTT_CENTS)}.`}</p>`, (root) => {
       bindCommon(root, f, () => { f.reason = $('#reason', root).value; draw(); });
       $('#go', root).addEventListener('click', async () => {
         f.reason = $('#reason', root).value.trim();
@@ -303,7 +303,7 @@ function openSchottSheet() {
         const done = required.every((p) => confirmations[p]);
         await store.addSchott({ player: f.player, reason: f.reason, createdAt: Date.now(), createdBy: who(), roundId: S.round?.id || null,
           required, confirmations, status: done ? 'confirmed' : 'pending' });
-        closeSheet(); toast('Schottrunde eingetragen, wartet auf Bestätigung');
+        closeSheet(); toast('Shot eingetragen, wartet auf Bestätigung');
       });
     });
   };
@@ -429,12 +429,12 @@ function openGameSheet(gameId) {
   const existing = gameId ? S.games.find((g) => g.id === gameId) : null;
   const row = existing ? c.rows.find((x) => x.game.id === gameId) : null;
   const ctx = row ? { mode: row.mode, playing: row.playing } : { mode: c.next.mode, playing: c.next.playing };
-  const f = existing ? { ...existing, kontraSel: existing.re ? 're' : existing.kontra ? 'kontra' : '' } : (ctx.mode === 'ramsch'
+  const f = existing ? { ...existing, kontraSel: existing.hirsch ? 'hirsch' : existing.re ? 're' : existing.kontra ? 'kontra' : '' } : (ctx.mode === 'ramsch'
     ? { kind: 'ramsch', loser: '', augen: '', jungfrau: false, durchmarsch: '' }
     : { kind: 'spiel', declarer: '', type: '', spitzen: 1, mitOhne: 'mit', hand: false, schneider: false, schneiderAngesagt: false,
       schwarz: false, schwarzAngesagt: false, ouvert: false, kontraSel: '', manualValue: '', showMore: false });
   f.onSeg = (k, v) => {
-    if (k === 'kind') f.kind = v;
+    if (k === 'kind') { f.kind = v === 'eingepasst' ? 'ramsch' : v; f.eingepasst = v === 'eingepasst'; }
     else if (k === 'kontra') f.kontraSel = v;
     else if (k === 'durchmarsch') { f.durchmarsch = f.durchmarsch === v ? '' : v; if (f.durchmarsch) f.loser = ''; }
     else if (k === 'loser') { f.loser = v; f.durchmarsch = ''; }
@@ -443,9 +443,11 @@ function openGameSheet(gameId) {
   const title = existing ? 'Spiel ändern' : ctx.mode === 'bock' ? 'Bock-Spiel' : ctx.mode === 'ramsch' ? 'Ramsch' : 'Neues Spiel';
 
   const draw = () => {
-    f.kontra = f.kontraSel === 'kontra' || f.kontraSel === 're'; f.re = f.kontraSel === 're';
+    if (f.type === 'null' && f.ouvert) f.kontraSel = '';
+    f.kontra = !!f.kontraSel; f.re = f.kontraSel === 're' || f.kontraSel === 'hirsch'; f.hirsch = f.kontraSel === 'hirsch';
     let body = '';
-    if (ctx.mode !== 'ramsch' || existing) body += `<div class="lbl">Art</div>${seg('kind', [['spiel', 'Spiel'], ['eingepasst', 'Eingepasst'], ...(f.kind === 'ramsch' || ctx.mode === 'ramsch' ? [['ramsch', 'Ramsch']] : [])], f.kind)}`;
+    const kindVal = f.eingepasst ? 'eingepasst' : f.kind;
+    if (ctx.mode !== 'ramsch' || existing) body += `<div class="lbl">Art</div>${seg('kind', [['spiel', 'Spiel'], ['eingepasst', 'Eingepasst'], ...(ctx.mode === 'ramsch' ? [['ramsch', 'Ramsch']] : [])], kindVal)}`;
     if (f.kind === 'spiel') {
       const g = normalizeSpiel({ ...f, type: f.type || 'kreuz' });
       body += `<div class="lbl">Wer spielt?</div>${seg('declarer', ctx.playing.map((p) => [p, esc(p)]), f.declarer, 'big')}
@@ -454,7 +456,7 @@ function openGameSheet(gameId) {
       if (f.type) {
         const isNull = f.type === 'null';
         body += `<div class="group" style="margin-top:16px">
-          ${isNull ? '' : `<div class="row"><span class="main t">Spitzen</span>${seg('mitOhne', [['mit', 'mit'], ['ohne', 'ohne']], f.mitOhne)}
+          ${isNull ? '' : `<div class="row"><span class="main t">Buben</span>${seg('mitOhne', [['mit', 'mit'], ['ohne', 'ohne']], f.mitOhne)}
             <div class="stepper"><button data-step="-1">−</button><b>${g.spitzen}</b><button data-step="1">+</button></div></div>`}
           ${toggle('hand', 'Hand', g.hand, !isNull && (f.schneiderAngesagt || f.schwarzAngesagt || f.ouvert))}
           ${isNull ? '' : toggle('schneider', 'Schneider', g.schneider, f.schwarz || f.schneiderAngesagt || f.schwarzAngesagt)}
@@ -462,12 +464,12 @@ function openGameSheet(gameId) {
           ${toggle('ouvert', 'Ouvert', g.ouvert)}
           ${!isNull && g.hand ? toggle('schneiderAngesagt', 'Schneider angesagt', g.schneiderAngesagt, f.schwarzAngesagt || f.ouvert) : ''}
           ${!isNull && g.hand ? toggle('schwarzAngesagt', 'Schwarz angesagt', g.schwarzAngesagt, f.ouvert) : ''}
-          <div class="row"><span class="main t">Kontra</span>${seg('kontra', [['', '–'], ['kontra', 'Kontra'], ['re', 'Re']], f.kontraSel)}</div>
-          <label class="row"><span class="main t">Wert von Hand</span><input class="field" id="manual" type="number" inputmode="numeric" placeholder="${baseValue({ ...f, manualValue: '' })}" value="${esc(f.manualValue || '')}"></label>
-        </div><p class="section-f">„Wert von Hand“ nur bei Überreizen ausfüllen.</p>`;
+          ${isNull && g.ouvert ? '' : `<div class="row"><span class="main t">Kontra</span>${seg('kontra', [['', '–'], ['kontra', 'Kontra'], ['re', 'Re'], ['hirsch', 'Hirsch']], f.kontraSel)}</div>`}
+        </div>`;
       }
       body += outcomeButtons(f, ctx);
     } else if (f.kind === 'ramsch') {
+      if (f.eingepasst) body += '<p class="section-f">Alle haben gepasst: es wird ein Ramsch gespielt, derselbe Geber gibt danach nochmal.</p>';
       body += `<div class="lbl">Wer hat die meisten Augen?</div>${seg('loser', ctx.playing.map((p) => [p, esc(p)]), f.loser, 'big')}
         <div class="group" style="margin-top:16px">
           <label class="row"><span class="main t">Augen</span><input class="field" id="augen" type="number" inputmode="numeric" placeholder="0" value="${esc(f.augen)}"></label>
@@ -492,8 +494,6 @@ function openGameSheet(gameId) {
       root.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => {
         f.spitzen = Math.max(1, Math.min((Number(f.spitzen) || 1) + Number(b.dataset.step), SUITS[f.type].maxSpitzen)); draw();
       }));
-      const manual = $('#manual', root);
-      manual?.addEventListener('change', () => { f.manualValue = manual.value; draw(); });
       const augen = $('#augen', root);
       augen?.addEventListener('input', () => { f.augen = augen.value; $('#save', root).disabled = !isValid(f); $('#prev', root).innerHTML = previewRamsch(f, ctx); });
       root.querySelectorAll('[data-won]').forEach((b) => b.addEventListener('click', () => { f.won = b.dataset.won === '1'; saveGame(existing, f); }));
@@ -508,7 +508,8 @@ function outcomeButtons(f, ctx) {
   const ready = f.declarer && f.type;
   let w = '', l = '';
   if (ready) {
-    let mult = 1; if (f.kontra) mult *= 2; if (f.re) mult *= 2; if (ctx.mode === 'bock') mult *= 2;
+    const n = normalizeSpiel(f);
+    let mult = 1; if (n.kontra) mult *= 2; if (n.re) mult *= 2; if (n.hirsch) mult *= 2; if (ctx.mode === 'bock') mult *= 2;
     const pts = baseValue(f) * mult;
     const opp = ctx.playing.filter((p) => p !== f.declarer);
     w = `${esc(opp.join(' & '))} +${pts}`; l = `${esc(f.declarer)} +${pts * 2}`;
@@ -532,15 +533,16 @@ function isValid(f) {
 function cleanGame(f) {
   if (f.kind === 'eingepasst') return { kind: 'eingepasst' };
   if (f.kind === 'ramsch') {
-    return f.durchmarsch ? { kind: 'ramsch', durchmarsch: f.durchmarsch, loser: '', augen: 0, jungfrau: false }
+    const base = f.durchmarsch ? { kind: 'ramsch', durchmarsch: f.durchmarsch, loser: '', augen: 0, jungfrau: false }
       : { kind: 'ramsch', loser: f.loser, augen: Number(f.augen), jungfrau: !!f.jungfrau, durchmarsch: '' };
+    return { ...base, eingepasst: !!f.eingepasst };
   }
   const g = normalizeSpiel(f);
   return {
     kind: 'spiel', declarer: g.declarer, type: g.type, spitzen: g.type === 'null' ? 0 : g.spitzen, mitOhne: g.mitOhne || 'mit',
     hand: !!g.hand, schneider: !!g.schneider, schneiderAngesagt: !!g.schneiderAngesagt, schwarz: !!g.schwarz,
-    schwarzAngesagt: !!g.schwarzAngesagt, ouvert: !!g.ouvert, kontra: !!g.kontra || !!g.re, re: !!g.re, won: !!g.won,
-    manualValue: f.manualValue ? Number(f.manualValue) : null,
+    schwarzAngesagt: !!g.schwarzAngesagt, ouvert: !!g.ouvert, kontra: !!g.kontra, re: !!g.re, hirsch: !!g.hirsch, won: !!g.won,
+    manualValue: null,
   };
 }
 async function saveGame(existing, f) {
