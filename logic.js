@@ -133,6 +133,9 @@ export function computeRound(round, games) {
 
   const nextDealer = active[dealerIdx % n];
   const nextPlaying = n === 4 ? active.filter((p) => p !== nextDealer) : [...active];
+  // Reihenfolge nach dem Geber: Hören (Vorhand), Sagen (Mittelhand), Weitersagen (Hinterhand)
+  const after = [1, 2, 3].map((k) => active[(dealerIdx + k) % n]);
+  const roles = { geben: nextDealer, hoeren: after[0], sagen: after[1], weitersagen: n === 4 ? after[2] : nextDealer };
   return {
     rows,
     totals,
@@ -140,6 +143,7 @@ export function computeRound(round, games) {
     next: {
       dealer: nextDealer,
       playing: nextPlaying,
+      roles,
       mode: queue[0]?.mode || 'normal',
       remaining: queue[0]?.remaining || 0,
       queued: queue.map((q) => ({ ...q })),

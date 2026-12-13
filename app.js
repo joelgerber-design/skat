@@ -1,8 +1,8 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
-} from './logic.js?v=4';
-import { createStore, RoundActiveError } from './store.js?v=4';
-import { abortPasswordHash } from './config.js?v=4';
+} from './logic.js?v=5';
+import { createStore, RoundActiveError } from './store.js?v=5';
+import { abortPasswordHash } from './config.js?v=5';
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -131,7 +131,11 @@ function renderRoundTab() {
     const score = c.totals[p] || 0;
     const left = r.limit - score;
     const pct = Math.min(100, (score / r.limit) * 100);
-    const role = absent ? 'fehlt' : (p === c.next.dealer ? (active.length === 4 ? 'gibt · setzt aus' : 'gibt') : '');
+    const R = c.next.roles;
+    const role = absent ? 'fehlt' : [
+      p === R.geben ? 'Geben' : '', p === R.hoeren ? 'Hören' : '', p === R.sagen ? 'Sagen' : '',
+      p === R.weitersagen ? 'Weitersagen' : '',
+    ].filter(Boolean).join(' · ');
     const danger = !absent && left <= 100 ? ' danger' : '';
     const lead = !absent && score === leader && score > 0 ? ' lead' : '';
     return `<div class="pcard${absent ? ' absent' : ''}${danger}${lead}">
@@ -156,6 +160,11 @@ function renderRoundTab() {
       <div><span class="lbl">Grenze</span><b>${r.limit}</b></div>
       <div><span class="lbl">Start</span><b>${fmtTime(r.startedAt)}</b></div>
       <div><span class="lbl">Spiele</span><b>${c.rows.length}</b></div>
+    </div>
+    <div class="roles">
+      <div><span class="lbl">Geben</span><b>${esc(c.next.roles.geben)}</b></div>
+      <div><span class="lbl">Hören</span><b>${esc(c.next.roles.hoeren)}</b></div>
+      <div><span class="lbl">Sagen</span><b>${esc(c.next.roles.sagen)}</b></div>
     </div>
     <div class="players">${cards}</div>
     ${phase}
@@ -339,7 +348,7 @@ function openGameSheet(gameId) {
   if (!r || r.status !== 'active') return;
   const existing = gameId ? S.games.find((g) => g.id === gameId) : null;
   const row = existing ? c.rows.find((x) => x.game.id === gameId) : null;
-  const ctx = row ? { mode: row.mode, playing: row.playing, dealer: row.dealer } : { mode: c.next.mode, playing: c.next.playing, dealer: c.next.dealer };
+  const ctx = row ? { mode: row.mode, playing: row.playing, dealer: row.dealer } : { mode: c.next.mode, playing: c.next.playing, dealer: c.next.dealer, roles: c.next.roles };
   const f = existing ? { ...existing } : (ctx.mode === 'ramsch'
     ? { kind: 'ramsch', loser: '', augen: '', jungfrau: false, durchmarsch: '' }
     : { kind: 'spiel', declarer: '', type: '', spitzen: 1, mitOhne: 'mit', hand: false, schneider: false, schneiderAngesagt: false, schwarz: false, schwarzAngesagt: false, ouvert: false, kontra: false, re: false, won: null, manualValue: '' });
@@ -379,7 +388,7 @@ function openGameSheet(gameId) {
     const preview = previewFor(f, ctx);
     const valid = isValid(f);
     openSheet(`<h2>${existing ? 'Spiel bearbeiten' : (ctx.mode === 'bock' ? 'Spiel eintragen <span class="tag bock">Bock</span>' : ctx.mode === 'ramsch' ? 'Ramsch eintragen' : 'Spiel eintragen')}</h2>
-      <p class="hint">Geber: ${esc(ctx.dealer)}</p>
+      <p class="hint">${ctx.roles ? `Geben ${esc(ctx.roles.geben)} · Hören ${esc(ctx.roles.hoeren)} · Sagen ${esc(ctx.roles.sagen)}` : `Geber: ${esc(ctx.dealer)}`}</p>
       ${kindSeg}${body}
       <div class="preview">${preview}</div>
       <button class="btn primary big" id="save" ${valid ? '' : 'disabled'}>${existing ? 'Änderung speichern' : 'Eintragen'}</button>

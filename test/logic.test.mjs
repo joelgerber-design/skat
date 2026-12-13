@@ -39,3 +39,10 @@ assert.deepEqual(pay,{inho:300,Piede:300,JoJo:1200,'Joël':500});
 r=computeRound(r3,[G({kind:'spiel',declarer:'inho',type:'pik',spitzen:1,won:true,kontra:true})]);
 assert.deepEqual(r.rows[0].deltas,{Piede:44,JoJo:44}); assert.equal(r.next.mode,'bock'); assert.equal(r.next.remaining,3);
 console.log('alle Tests ok');
+{
+  const rr = computeRound({seats:['inho','Piede','JoJo','Joël'],absent:null,firstDealer:'inho',limit:514},[]);
+  assert.deepEqual(rr.next.roles,{geben:'inho',hoeren:'Piede',sagen:'JoJo',weitersagen:'Joël'});
+  const r3 = computeRound({seats:['inho','Piede','JoJo','Joël'],absent:'Piede',firstDealer:'Joël',limit:514},[]);
+  assert.deepEqual(r3.next.roles,{geben:'Joël',hoeren:'inho',sagen:'JoJo',weitersagen:'Joël'});
+  console.log('Rollen ok');
+}

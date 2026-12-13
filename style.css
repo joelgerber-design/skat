@@ -51,6 +51,10 @@ h2 { font-size: 1.05rem; margin: 22px 2px 10px; color: var(--muted); font-weight
 .roundinfo .lbl { display: block; font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 .roundinfo b { font-size: 1.2rem; }
 
+.roles { display: flex; gap: 8px; margin: 0 0 10px; }
+.roles > div { flex: 1; background: var(--card2); border-radius: 12px; padding: 8px 12px; border: 1px solid var(--line); }
+.roles .lbl { display: block; font-size: .72rem; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+.roles b { font-size: 1.1rem; }
 .players { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .pcard { background: var(--card); border-radius: var(--radius); padding: 12px 14px; position: relative; border: 1px solid transparent; }
 .pcard.lead { border-color: #5a4a1c; }
@@ -64,7 +68,8 @@ h2 { font-size: 1.05rem; margin: 22px 2px 10px; color: var(--muted); font-weight
 .pcard.lead .bar i { background: var(--gold); }
 .pcard.danger .bar i { background: var(--red); }
 .pleft { font-size: .78rem; color: var(--muted); }
-.prole { position: absolute; top: 10px; right: 10px; font-size: .68rem; background: var(--card2); padding: 2px 7px; border-radius: 999px; color: var(--muted); }
+.prole { position: absolute; top: 10px; right: 10px; font-size: .7rem; background: var(--accent); color: var(--accent-ink); padding: 2px 8px; border-radius: 999px; font-weight: 700; }
+.pcard.absent .prole { background: var(--card2); color: var(--muted); }
 
 .games { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .game { background: var(--card); border-radius: 14px; padding: 10px 12px; }
