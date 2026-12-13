@@ -111,7 +111,7 @@ table.pay { width: 100%; border-collapse: collapse; background: var(--card); bor
 .sheet h2 { color: var(--text); font-size: 1.25rem; margin: 8px 0 4px; }
 .sheet label { display: block; margin: 14px 2px 6px; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 .seg { display: flex; flex-wrap: wrap; gap: 6px; }
-.seg button { flex: 1 1 0; min-width: 56px; padding: 12px 8px; border-radius: 12px; background: var(--card2); font-weight: 600; }
+.seg button { flex: 1 1 0; min-width: 56px; padding: 12px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 12px; background: var(--card2); font-weight: 600; }
 .seg button.on { background: var(--accent); color: var(--accent-ink); }
 .seg button.won.on { background: var(--accent); } .seg button.lost.on { background: var(--red); color: #2a0606; }
 .seg button.suit { display: flex; flex-direction: column; align-items: center; min-width: 48px; padding: 8px 4px; }

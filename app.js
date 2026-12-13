@@ -118,7 +118,7 @@ function render() {
 function renderRoundTab() {
   const r = S.round; const c = S.calc;
   const demo = store?.mode === 'local'
-    ? '<div class="banner warn">Demo-Modus: Daten bleiben nur auf diesem Gerät, bis Firebase eingerichtet ist.</div>' : '';
+    ? '<div class="banner warn">Demo-Modus: Daten bleiben nur auf diesem Gerät.</div>' : '';
   if (!r || r.status !== 'active') {
     return demo + (r ? renderResult(r) : '<div class="empty"><p>Noch keine Runde gespielt.</p></div>')
       + `<button class="btn primary big" data-action="start">Neue Runde starten</button>`
@@ -306,7 +306,7 @@ function openStartSheet() {
       <label>Sitzordnung (im Uhrzeigersinn)</label>
       <ol class="seats">${f.seats.map((p, i) => `<li><span>${esc(p)}</span>${i > 0 ? `<button type="button" class="mini" data-up="${i}">↑</button>` : ''}</li>`).join('')}</ol>
       <label>Wer fehlt?</label>
-      ${seg('absent', [['', 'Niemand'], ...f.seats.map((p) => [p, esc(p)])], f.absent)}
+      ${seg('absent', [['', 'Keiner'], ...f.seats.map((p) => [p, esc(p)])], f.absent)}
       <label>Wer gibt zuerst?</label>
       ${seg('dealer', active.map((p) => [p, esc(p)]), f.firstDealer)}
       <button class="btn primary big" id="go" ${f.firstDealer ? '' : 'disabled'}>Runde starten</button>`, (root) => {

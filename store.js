@@ -7,7 +7,8 @@ const FB = 'https://www.gstatic.com/firebasejs/13.5.0/';
 export class RoundActiveError extends Error {}
 
 export async function createStore() {
-  if (firebaseConfig && firebaseConfig.projectId) return createFirebaseStore();
+  const demo = new URLSearchParams(location.search).has('demo');
+  if (!demo && firebaseConfig && firebaseConfig.projectId) return createFirebaseStore();
   return createLocalStore();
 }
 
