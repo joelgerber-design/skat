@@ -1,9 +1,9 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, SCHOTT_CENTS, jungfrauenOf,
-} from './logic.js?v=17';
-import { createStore, RoundActiveError } from './store.js?v=17';
-import { abortPasswordHash } from './config.js?v=17';
+} from './logic.js?v=18';
+import { createStore, RoundActiveError } from './store.js?v=18';
+import { abortPasswordHash } from './config.js?v=18';
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -100,8 +100,13 @@ async function main() {
     detailUnsub.forEach((u) => u()); S.page = b.dataset.tab; render(); scrollTo(0, 0);
   }));
   $('#sheet').addEventListener('click', (e) => { if (e.target.dataset.close !== undefined) closeSheet(); });
-  document.addEventListener('change', (e) => {
+  document.addEventListener('change', async (e) => {
     const t = e.target.closest('[data-inc]'); if (t) { S[t.dataset.inc] = t.checked; render(); }
+    if (e.target.id === 'seasonEnd') {
+      const v = e.target.value; const endsAt = v ? new Date(v + 'T00:00:00').getTime() : null;
+      await store.setSeason({ ...(S.season || {}), startedAt: seasonStart(S.season), endsAt, setBy: who() });
+      toast(v ? 'Season-Ende gespeichert' : 'Season-Ende entfernt');
+    }
   });
   document.addEventListener('click', (e) => {
     const a = e.target.closest('[data-action]'); if (!a || (!$('#view').contains(a) && !$('#dock').contains(a))) return;
@@ -138,7 +143,10 @@ function renderActive() {
   const r = S.round; const c = S.calc; const R = c.next.roles;
   const active = activePlayers(r);
   const roleOf = (p) => rolePills(R, p);
-  const rows = active.map((p) => {
+  const order = localStorage.getItem('skat-order') || 'rolle';
+  const roleIdx = (p) => { const i = ['geben', 'hoeren', 'sagen', 'weitersagen'].findIndex((k) => R[k] === p); return i < 0 ? 9 : i; };
+  const sorted = [...active].sort(order === 'punkte' ? (a, b) => (c.totals[b] || 0) - (c.totals[a] || 0) : (a, b) => roleIdx(a) - roleIdx(b));
+  const rows = sorted.map((p) => {
     const score = c.totals[p] || 0; const left = r.limit - score;
     const role = roleOf(p);
     return `<div class="row score${left <= 100 ? ' hot' : ''}">
@@ -155,6 +163,7 @@ function renderActive() {
     <h1 class="large">Runde</h1>
     <p class="sub">bis ${r.limit} · seit ${fmtTime(r.startedAt)}</p>
     ${phase}
+    <div class="seg" style="margin-bottom:10px">${[['rolle', 'Nach Rolle'], ['punkte', 'Nach Punkten']].map(([v, l]) => `<button class="${order === v ? 'on' : ''}" data-action="order" data-arg="${v}">${l}</button>`).join('')}</div>
     <div class="group">${rows}${absent}</div>
     ${demoNote()}
     ${renderGameList(c, true)}
@@ -224,6 +233,12 @@ function renderResult(r) {
     </div>`;
 }
 
+function seasonLabel() {
+  const st = seasonStart(S.season); const end = S.season?.endsAt;
+  const from = st ? `seit ${new Date(st).toLocaleDateString('de-DE')}` : 'läuft';
+  const to = end && Date.now() < end ? ` · endet ${new Date(end).toLocaleDateString('de-DE')}` : '';
+  return `Season ${from}${to}`;
+}
 function currentStandings() {
   const live = S.round?.status === 'active' ? lossGamesOf(S.games) : {};
   return standings({ rounds: S.rounds, schott: S.schott, season: S.season, liveLoss: live });
@@ -256,12 +271,16 @@ function renderRanking() {
       <div class="s">${r.status === 'aborted' ? 'abgebrochen' : `${esc(names(r.losers || []))} verliert · ${euro(Object.values(r.payments || {}).reduce((a, b) => a + b, 0))}`}</div>
     </div></button>`).join('');
   return `<div class="navbar"><span></span><button class="navbtn" data-action="schott">Shot</button></div>
-    <h1 class="large">Rangliste</h1><p class="sub">Season ${new Date(seasonStart(S.season)).getFullYear()} · wenig zahlen ist gut</p>
+    <h1 class="large">Rangliste</h1><p class="sub">${seasonLabel()} · wenig zahlen ist gut</p>
     ${seg('rank', [['gesamt', 'Gesamt'], ['spiele', 'Spiele'], ['verlust', 'Verlust'], ['schott', 'Shots']], mode).replaceAll('type="button"', 'type="button" data-action="rank"').replace(/data-v="(\w+)"/g, 'data-v="$1" data-arg="$1"')}
     ${toggles}
     <div class="section-h">&nbsp;</div>
     <div class="group">${rows}<div class="row"><span class="main t">Summe</span><span class="r"><b style="color:var(--tint)">${euro(sum)}</b></span></div></div>
     ${rounds ? `<div class="section-h">Runden</div><div class="group">${rounds}</div>` : ''}
+    <div class="section-h">Season</div>
+    <div class="group"><label class="row"><span class="main t">Season endet am</span>
+      <input class="field" type="date" id="seasonEnd" value="${S.season?.endsAt && Date.now() < S.season.endsAt ? new Date(S.season.endsAt).toISOString().slice(0, 10) : ''}"></label></div>
+    <p class="section-f">Bis ihr ein Datum wählt, zählt alles weiter. Ab dem Datum beginnt automatisch eine neue Season bei 0.</p>
     <div class="section-h">Dieses Gerät</div>
     <div class="group"><button class="row chev" data-action="me"><span class="main t">Ich bin</span><span class="r">${esc(identity().name || 'nicht gewählt')}</span></button></div>`;
 }
@@ -281,7 +300,7 @@ function renderPlayer() {
       <div class="r">${euro(SCHOTT_CENTS)}</div></div>`).join('');
   const op = S.season?.opening?.[p];
   return `<div class="navbar"><button class="navbtn" data-action="history">‹ Rangliste</button></div>
-    <h1 class="large">${esc(p)}</h1><p class="sub">Season ${new Date(start).getFullYear()}</p>
+    <h1 class="large">${esc(p)}</h1><p class="sub">${seasonLabel()}</p>
     <div class="group">
       <div class="row"><span class="main t">Spiele</span><span class="r">${euro(s.points)}</span></div>
       <div class="row"><span class="main t">Verlustspiele</span><span class="r">${s.lossCount} · ${euro(s.lossCents)}</span></div>
@@ -359,6 +378,7 @@ const actions = {
   history: () => { detailUnsub.forEach((u) => u()); S.page = 'rangliste'; render(); scrollTo(0, 0); },
   player: (p) => { S.player = p; S.page = 'player'; render(); scrollTo(0, 0); },
   rank: (m) => { S.rank = m; render(); },
+  order: (v) => { localStorage.setItem('skat-order', v); render(); },
   schott: openSchottSheet,
   vote: async (arg) => { const [id, yes] = arg.split('|'); const me = identity().name; await store.voteSchott(id, me, yes === '1'); toast(yes === '1' ? 'Bestätigt' : 'Abgelehnt'); },
   back: () => { S.page = 'runde'; render(); scrollTo(0, 0); },

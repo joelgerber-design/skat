@@ -54,7 +54,7 @@ console.log('alle Tests ok');
     {startedAt:new Date(2026,5,1).getTime(),status:'finished',payments:{inho:300,Piede:300,JoJo:1200,'Joël':300},losers:['JoJo'],lossGames:{JoJo:2}},
     {startedAt:new Date(2025,5,1).getTime(),status:'finished',payments:{inho:999},losers:['inho']},
   ], schott:[{player:'Piede',status:'confirmed',createdAt:now},{player:'Piede',status:'pending',createdAt:now}], liveLoss:{inho:1},
-    season:{opening:{'Joël':{points:1000,lossCount:1,schott:1}}} });
+    season:{startedAt:new Date(2026,0,1).getTime(),opening:{'Joël':{points:1000,lossCount:1,schott:1}}} });
   assert.equal(st.JoJo.points,1200); assert.equal(st.JoJo.lost,1); assert.equal(st.JoJo.lossCents,100);
   assert.equal(st.inho.points,300); assert.equal(st.inho.lossCount,1);
   assert.equal(st.Piede.schottCents,1000);

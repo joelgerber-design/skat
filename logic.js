@@ -214,8 +214,12 @@ export function lossGamesOf(games) {
 
 /** Beginn der Season: gespeicherter Start oder 1. Januar des laufenden Jahres. */
 export function seasonStart(season, now = Date.now()) {
-  if (season?.startedAt) return season.startedAt;
-  return new Date(new Date(now).getFullYear(), 0, 1).getTime();
+  // Season läuft, bis ihr ein Ende festlegt. Ist das Ende erreicht, beginnt ab dort die neue Season.
+  if (season?.endsAt && now >= season.endsAt) return season.endsAt;
+  return season?.startedAt || 0;
+}
+export function seasonHasOpening(season, now = Date.now()) {
+  return !(season?.endsAt && now >= season.endsAt);
 }
 
 /**
@@ -224,7 +228,7 @@ export function seasonStart(season, now = Date.now()) {
  */
 export function standings({ rounds, schott, season, liveLoss = {}, players = PLAYERS, now = Date.now() }) {
   const start = seasonStart(season, now);
-  const o = season?.opening || {};
+  const o = seasonHasOpening(season, now) ? (season?.opening || {}) : {};
   const st = Object.fromEntries(players.map((p) => [p, {
     player: p, points: o[p]?.points || 0, rounds: 0, lost: 0,
     lossCount: o[p]?.lossCount || 0, schottCount: o[p]?.schott || 0,
