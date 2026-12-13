@@ -305,12 +305,13 @@ function openStartSheet() {
       <p class="limit">Grenze: <b>${limitFor(Date.now())}</b> <span class="hint">(501 + ${new Date().getDate()}.)</span></p>
       <label>Sitzordnung (im Uhrzeigersinn)</label>
       <ol class="seats">${f.seats.map((p, i) => `<li><span>${esc(p)}</span>${i > 0 ? `<button type="button" class="mini" data-up="${i}">↑</button>` : ''}</li>`).join('')}</ol>
-      <label>Wer fehlt?</label>
-      ${seg('absent', [['', 'Keiner'], ...f.seats.map((p) => [p, esc(p)])], f.absent)}
+      <label>Fehlt jemand?</label>
+      ${seg('absent', f.seats.map((p) => [p, esc(p), 'absent']), f.absent)}
+      <p class="hint">${f.absent ? `${esc(f.absent)} fehlt. Nochmal tippen, wenn doch alle da sind.` : 'Alle vier spielen. Nur antippen, wenn jemand fehlt.'}</p>
       <label>Wer gibt zuerst?</label>
       ${seg('dealer', active.map((p) => [p, esc(p)]), f.firstDealer)}
       <button class="btn primary big" id="go" ${f.firstDealer ? '' : 'disabled'}>Runde starten</button>`, (root) => {
-      bindSeg(root, (k, v) => { if (k === 'absent') f.absent = v; else f.firstDealer = v; draw(); });
+      bindSeg(root, (k, v) => { if (k === 'absent') f.absent = f.absent === v ? '' : v; else f.firstDealer = v; draw(); });
       root.querySelectorAll('[data-up]').forEach((b) => b.addEventListener('click', () => {
         const i = +b.dataset.up; [f.seats[i - 1], f.seats[i]] = [f.seats[i], f.seats[i - 1]]; draw();
       }));

@@ -113,6 +113,7 @@ table.pay { width: 100%; border-collapse: collapse; background: var(--card); bor
 .seg { display: flex; flex-wrap: wrap; gap: 6px; }
 .seg button { flex: 1 1 0; min-width: 56px; padding: 12px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 12px; background: var(--card2); font-weight: 600; }
 .seg button.on { background: var(--accent); color: var(--accent-ink); }
+.seg button.absent.on { background: var(--red); color: #2a0606; }
 .seg button.won.on { background: var(--accent); } .seg button.lost.on { background: var(--red); color: #2a0606; }
 .seg button.suit { display: flex; flex-direction: column; align-items: center; min-width: 48px; padding: 8px 4px; }
 .seg button.suit small { font-size: .7rem; font-weight: 500; }
