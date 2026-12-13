@@ -1,8 +1,8 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
-} from './logic.js';
-import { createStore, RoundActiveError } from './store.js';
-import { abortPasswordHash } from './config.js';
+} from './logic.js?v=4';
+import { createStore, RoundActiveError } from './store.js?v=4';
+import { abortPasswordHash } from './config.js?v=4';
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
