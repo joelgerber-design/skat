@@ -1,9 +1,9 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, SCHOTT_CENTS, jungfrauenOf,
-} from './logic.js?v=23';
-import { createStore, RoundActiveError } from './store.js?v=23';
-import { abortPasswordHash } from './config.js?v=23';
+} from './logic.js?v=24';
+import { createStore, RoundActiveError } from './store.js?v=24';
+import { abortPasswordHash } from './config.js?v=24';
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -85,21 +85,30 @@ async function main() {
   }
   let currentId;
   let evId = null; let evUnsub = null;
+  // Zurücksetzen: alles vor resetAt wird ausgeblendet (Daten bleiben gespeichert).
+  let allRounds = []; let allSchott = [];
+  const applyReset = () => {
+    const t = S.state?.resetAt || 0;
+    S.rounds = allRounds.filter((r) => (r.startedAt || 0) >= t);
+    S.schott = allSchott.filter((x) => (x.createdAt || 0) >= t);
+  };
   store.onState((st) => {
-    S.state = st;
+    S.state = st; applyReset();
+    if (S.round && (S.round.startedAt || 0) < (st.resetAt || 0) && !st.activeRoundId) { currentId = null; subscribeRound(null); }
     if ((st.eveningId || null) !== evId) {
       evId = st.eveningId || null; evUnsub?.(); S.evening = null;
       if (evId) evUnsub = store.onEvening(evId, (e) => { S.evening = e; render(); });
     }
-    const id = st.activeRoundId || S.round?.id || null;
+    const keep = S.round && (S.round.startedAt || 0) >= (st.resetAt || 0) ? S.round.id : null;
+    const id = st.activeRoundId || keep || null;
     if (id !== currentId) { currentId = id; subscribeRound(id); } else render();
   });
   store.onRounds((rs) => {
-    S.rounds = rs;
-    if (!S.state?.activeRoundId && !currentId && rs[0]) { currentId = rs[0].id; subscribeRound(currentId); }
+    allRounds = rs; applyReset();
+    if (!S.state?.activeRoundId && !currentId && S.rounds[0]) { currentId = S.rounds[0].id; subscribeRound(currentId); }
     render();
   });
-  store.onSchott((x) => { S.schott = x; render(); });
+  store.onSchott((x) => { allSchott = x; applyReset(); render(); });
   store.onSeason((x) => { S.season = x; render(); });
   document.querySelectorAll('.tabbar button').forEach((b) => b.addEventListener('click', () => {
     detailUnsub.forEach((u) => u()); S.page = b.dataset.tab; render(); scrollTo(0, 0);
