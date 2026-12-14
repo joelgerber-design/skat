@@ -1,9 +1,9 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, SCHOTT_CENTS, jungfrauenOf,
-} from './logic.js?v=22';
-import { createStore, RoundActiveError } from './store.js?v=22';
-import { abortPasswordHash } from './config.js?v=22';
+} from './logic.js?v=23';
+import { createStore, RoundActiveError } from './store.js?v=23';
+import { abortPasswordHash } from './config.js?v=23';
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -310,8 +310,8 @@ function renderRanking() {
     <div class="group">${rows}<div class="row"><span class="main t">Summe</span><span class="r"><b style="color:var(--tint)">${euro(sum)}</b></span></div></div>
     ${rounds ? `<div class="section-h">Runden</div><div class="group">${rounds}</div>` : ''}
     <div class="section-h">Season</div>
-    <div class="group"><label class="row"><span class="main t">Season endet am</span>
-      <input class="field" type="date" id="seasonEnd" value="${S.season?.endsAt && Date.now() < S.season.endsAt ? new Date(S.season.endsAt).toISOString().slice(0, 10) : ''}"></label></div>
+    <div class="group"><label class="row setting"><span class="t">Season endet am</span>
+      <input class="field date" type="date" id="seasonEnd" value="${S.season?.endsAt && Date.now() < S.season.endsAt ? new Date(S.season.endsAt).toISOString().slice(0, 10) : ''}"></label></div>
     <p class="section-f">Bis ihr ein Datum wählt, zählt alles weiter. Ab dem Datum beginnt automatisch eine neue Season bei 0.</p>
     <div class="section-h">Dieses Gerät</div>
     <div class="group"><button class="row chev" data-action="me"><span class="main t">Ich bin</span><span class="r">${esc(identity().name || 'nicht gewählt')}</span></button></div>`;

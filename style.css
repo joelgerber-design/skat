@@ -201,3 +201,9 @@ table.block { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
 .score.compact .left { margin: 0; min-width: 62px; text-align: right; }
 .seg[data-seg=reason] button { font-size: 13px; }
 .row.tight { min-height: 0; padding: 7px 16px; }
+/* Einstellungszeile im iOS-Stil: Label links einzeilig, Wert rechts */
+.row.setting { justify-content: space-between; }
+.row.setting .t { white-space: nowrap; flex: none; }
+.row.setting input.field.date { flex: 1; min-width: 0; width: auto; text-align: right; color: var(--label2); -webkit-appearance: none; appearance: none; background: transparent; }
+.row.setting input.field.date::-webkit-date-and-time-value { text-align: right; }
+.row.setting input.field.date:invalid, .row.setting input.field.date[value=""] { color: var(--label3); }
