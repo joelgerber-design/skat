@@ -274,7 +274,7 @@ export function blockReport({ round, rounds, schott = [], season, now = Date.now
   }
   const showRound = evening.length > 1;
   const pay = round.payments || {};
-  const cols = [['', 5, 'l'], ...(showRound ? [['Runde', 6]] : []), ['Abend', 6], ['VL', 5], ['Stand', 8]];
+  const cols = [['', 5, 'l'], ...(showRound ? [['Runde', 6]] : []), ['Tag', 6], ['VL', 5], ['Stand', 8]];
   const line = (vals) => vals.map((v, i) => (cols[i][2] === 'l' ? String(v).padEnd(cols[i][1]) : String(v).padStart(cols[i][1]))).join(' ').trimEnd();
   const sum = (o) => BLOCK_ORDER.reduce((a, p) => a + (o[p] || 0), 0);
   const stand = Object.fromEntries(BLOCK_ORDER.map((p) => [p, st[p]?.points || 0]));

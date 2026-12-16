@@ -1,9 +1,9 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, SCHOTT_TIEBREAK,
-} from './logic.js?v=29';
-import { createStore, RoundActiveError } from './store.js?v=29';
-import { abortPasswordHash } from './config.js?v=29';
+} from './logic.js?v=30';
+import { createStore, RoundActiveError } from './store.js?v=30';
+import { abortPasswordHash } from './config.js?v=30';
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -144,7 +144,7 @@ function render() {
   else {
     const r = S.round;
     if (r?.status === 'active') { html = renderActive(); dockHtml = `<button class="btn" data-action="add">${S.calc.next.mode === 'ramsch' ? 'Ramsch eintragen' : 'Spiel eintragen'}</button>`; }
-    else { html = renderIdle(); dockHtml = `<button class="btn" data-action="start">${S.state?.eveningId ? 'Nächste Runde' : 'Neuer Abend'}</button>`; }
+    else { html = renderIdle(); dockHtml = `<button class="btn" data-action="start">${S.state?.eveningId ? 'Nächste Runde' : 'Neuer Spieltag'}</button>`; }
   }
   v.innerHTML = renderPendingSchott() + html;
   dock.innerHTML = dockHtml; dock.classList.toggle('hidden', !dockHtml);
@@ -240,7 +240,7 @@ function renderEvening(eveningId, compact = false) {
   const perRound = compact ? '' : rounds.map((r) => `<button class="row chev" data-action="detail" data-arg="${esc(r.id)}"><div class="main">
       <div class="t">Runde ${r.roundNo || ''}</div><div class="s">${esc(names(r.losers || []))} verliert${r.jungfrauen?.length ? ` · Jungfrau ${esc(names(r.jungfrauen))}` : ''}</div></div>
       <div class="r">${euro(Object.values(r.payments || {}).reduce((a, b) => a + b, 0))}</div></button>`).join('');
-  return `<div class="section-h">Abend bisher · ${rounds.length} ${rounds.length === 1 ? 'Runde' : 'Runden'}</div>
+  return `<div class="section-h">Spieltag bisher · ${rounds.length} ${rounds.length === 1 ? 'Runde' : 'Runden'}</div>
     <div class="group">${players.map((p) => `<div class="row${compact ? ' tight' : ''}"><span class="main t">${esc(p)}</span><span class="r"><b style="color:var(--label)">${euro(tot[p])}</b></span></div>`).join('')}
       <div class="row${compact ? ' tight' : ''}"><span class="main t">Kasse</span><span class="r"><b style="color:var(--tint)">${euro(sum)}</b></span></div></div>
     ${perRound ? `<div class="section-h">Runden heute</div><div class="group">${perRound}</div>` : ''}`;
@@ -249,15 +249,15 @@ function renderEvening(eveningId, compact = false) {
 function renderIdle() {
   const r = S.round; const ev = S.state?.eveningId ? S.evening : null;
   if (ev) {
-    return `<div class="head"><h1 class="large">Abend</h1><div class="head-r"><div class="sub">seit ${fmtTime(ev.startedAt)} · bis ${limitFor(Date.now())}</div></div></div>
+    return `<div class="head"><h1 class="large">Spieltag</h1><div class="head-r"><div class="sub">seit ${fmtTime(ev.startedAt)} · bis ${limitFor(Date.now())}</div></div></div>
       ${demoNote()}
       ${r && r.eveningId === ev.id ? renderResult(r) : ''}
       ${renderEvening(ev.id)}
-      <div class="group" style="margin-top:22px"><button class="row center" data-action="endEvening"><span class="t" style="color:var(--red)">Abend beenden</span></button></div>
-      <p class="section-f">Danach startet die nächste Runde einen neuen Abend.</p>`;
+      <div class="group" style="margin-top:22px"><button class="row center" data-action="endEvening"><span class="t" style="color:var(--red)">Spieltag beenden</span></button></div>
+      <p class="section-f">Danach startet die nächste Runde einen neuen Spieltag.</p>`;
   }
   const hdr = `<div class="head"><h1 class="large">Skat</h1><div class="head-r"><div class="sub">Heute bis ${limitFor(Date.now())}</div></div></div>${demoNote()}`;
-  if (!r) return hdr + '<div class="empty"><div class="icon">♣</div><p>Noch kein Abend.<br>Gut Blatt!</p></div>';
+  if (!r) return hdr + '<div class="empty"><div class="icon">♣</div><p>Noch kein Spieltag.<br>Gut Blatt!</p></div>';
   return hdr + renderResult(r) + (r.eveningId ? renderEvening(r.eveningId) : '');
 }
 
@@ -442,8 +442,8 @@ const actions = {
   rank: (m) => { S.rank = m; render(); },
   endEvening: async (_, ) => {
     const b = document.querySelector('[data-action=endEvening]');
-    if (!b.dataset.armed) { b.dataset.armed = '1'; b.querySelector('.t').textContent = 'Wirklich Abend beenden?'; return; }
-    try { await store.endEvening(S.state.eveningId, who()); toast('Abend beendet. Gute Nacht!'); }
+    if (!b.dataset.armed) { b.dataset.armed = '1'; b.querySelector('.t').textContent = 'Wirklich Spieltag beenden?'; return; }
+    try { await store.endEvening(S.state.eveningId, who()); toast('Spieltag beendet. Gute Nacht!'); }
     catch (e) { toast(e instanceof RoundActiveError ? 'Erst die laufende Runde beenden' : 'Fehler: ' + e.message); }
   },
   order: (v) => { localStorage.setItem('skat-order', v); render(); },
