@@ -123,7 +123,8 @@ export function computeRound(round, games) {
       queue[0].remaining -= 1;
       if (queue[0].remaining <= 0) queue.shift();
     }
-    const trig = triggersBock(game);
+    // Grand Hand statt Ramsch löst keinen neuen Bock aus.
+    const trig = mode !== 'ramsch' && triggersBock(game);
     if (trig) queue.push({ mode: 'bock', remaining: n }, { mode: 'ramsch', remaining: n });
 
     rows.push({ game, dealer, playing, mode, value, mult, deltas, totals: { ...totals }, triggersBock: trig });

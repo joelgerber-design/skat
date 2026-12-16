@@ -1,10 +1,10 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, SCHOTT_TIEBREAK,
-} from './logic.js?v=36';
-import { createStore, RoundActiveError } from './store.js?v=36';
-import { abortPasswordHash } from './config.js?v=36';
-const APP_VERSION = 36; // mit ./bump.sh hochzählen
+} from './logic.js?v=37';
+import { createStore, RoundActiveError } from './store.js?v=37';
+import { abortPasswordHash } from './config.js?v=37';
+const APP_VERSION = 37; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
