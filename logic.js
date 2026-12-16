@@ -203,7 +203,7 @@ export function describe(game) {
 }
 
 export const LOSS_GAME_CENTS = 50;   // Verlustspiel
-export const SCHOTT_CENTS = 1000;    // Shot (Strafe für Fehler)
+export const SCHOTT_CENTS = 1200;    // Shot (Strafe für Fehler)
 
 /** Verlorene eigene Spiele je Spieler (nur Alleinspieler, kein Ramsch/Eingepasst). */
 export function lossGamesOf(games) {

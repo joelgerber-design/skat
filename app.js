@@ -1,9 +1,9 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, SCHOTT_TIEBREAK,
-} from './logic.js?v=30';
-import { createStore, RoundActiveError } from './store.js?v=30';
-import { abortPasswordHash } from './config.js?v=30';
+} from './logic.js?v=31';
+import { createStore, RoundActiveError } from './store.js?v=31';
+import { abortPasswordHash } from './config.js?v=31';
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);

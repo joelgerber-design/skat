@@ -57,7 +57,7 @@ console.log('alle Tests ok');
     season:{startedAt:new Date(2026,0,1).getTime(),opening:{'Joël':{points:1000,lossCount:1,schott:1}}} });
   assert.equal(st.JoJo.points,1200); assert.equal(st.JoJo.lost,1); assert.equal(st.JoJo.lossCents,100);
   assert.equal(st.inho.points,300); assert.equal(st.inho.lossCount,1);
-  assert.equal(st.Piede.schottCents,1000);
+  assert.equal(st.Piede.schottCents,1200);
   assert.equal(st['Joël'].points,1300); assert.equal(st['Joël'].schottCount,1);
   console.log('Rangliste ok');
 }
