@@ -1,9 +1,10 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, SCHOTT_TIEBREAK,
-} from './logic.js?v=33';
-import { createStore, RoundActiveError } from './store.js?v=33';
-import { abortPasswordHash } from './config.js?v=33';
+} from './logic.js?v=34';
+import { createStore, RoundActiveError } from './store.js?v=34';
+import { abortPasswordHash } from './config.js?v=34';
+const APP_VERSION = 34; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -127,6 +128,7 @@ async function main() {
     const a = e.target.closest('[data-action]'); if (!a || (!$('#view').contains(a) && !$('#dock').contains(a))) return;
     actions[a.dataset.action]?.(a.dataset.arg);
   });
+  checkUpdate(); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
   if (!identity().name) askIdentity();
   render();
 }
@@ -719,3 +721,15 @@ function openLogSheet() {
 }
 
 main();
+
+// Auto-Update: Die Home-Bildschirm-App lädt sich neu, sobald eine neue Version online ist.
+async function checkUpdate() {
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    const { v } = await r.json();
+    if (!v || v === APP_VERSION || sessionStorage.getItem('skat-upd') === String(v)) return;
+    if (document.querySelector('#sheet:not(.hidden)')) return; // nicht mitten in einer Eingabe
+    sessionStorage.setItem('skat-upd', String(v));
+    const u = new URL(location.href); u.searchParams.set('u', v); location.replace(u.toString());
+  } catch { /* offline: egal */ }
+}
