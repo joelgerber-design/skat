@@ -1,10 +1,10 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, SCHOTT_TIEBREAK,
-} from './logic.js?v=37';
-import { createStore, RoundActiveError } from './store.js?v=37';
-import { abortPasswordHash } from './config.js?v=37';
-const APP_VERSION = 37; // mit ./bump.sh hochzählen
+} from './logic.js?v=38';
+import { createStore, RoundActiveError } from './store.js?v=38';
+import { abortPasswordHash } from './config.js?v=38';
+const APP_VERSION = 38; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -554,7 +554,7 @@ function openGameSheet(gameId) {
   const row = existing ? c.rows.find((x) => x.game.id === gameId) : null;
   const ctx = row ? { mode: row.mode, playing: row.playing } : { mode: c.next.mode, playing: c.next.playing };
   const f = existing ? { ...existing, kontraSel: existing.hirsch ? 'hirsch' : existing.re ? 're' : existing.kontra ? 'kontra' : '' } : (ctx.mode === 'ramsch'
-    ? { kind: 'ramsch', loser: '', augen: '', jungfrau: false, durchmarsch: '' }
+    ? { kind: 'ramsch', loser: '', augen: '', jungfrau: false, durchmarsch: '', schieben: 0 }
     : { kind: 'spiel', declarer: '', type: '', spitzen: 1, mitOhne: 'mit', hand: false, schneider: false, schneiderAngesagt: false,
       schwarz: false, schwarzAngesagt: false, ouvert: false, kontraSel: '', manualValue: '', showMore: false });
   f.onSeg = (k, v) => {
@@ -600,6 +600,8 @@ function openGameSheet(gameId) {
         <div class="group" style="margin-top:16px">
           <label class="row"><span class="main t">Augen</span><input class="field" id="augen" type="number" inputmode="numeric" placeholder="0" value="${esc(f.augen)}"></label>
           ${toggle('jungfrau', 'Jungfrau (doppelt)', f.jungfrau)}
+          <div class="row"><span class="main t">Geschoben</span><span class="s" style="margin-right:8px">${(f.schieben || 0) ? `×${2 ** f.schieben}` : ''}</span>
+            <div class="stepper"><button data-schieben="-1">−</button><b>${f.schieben || 0}</b><button data-schieben="1">+</button></div></div>
         </div>
         <div class="lbl">Durchmarsch</div>${seg('durchmarsch', ctx.playing.map((p) => [p, esc(p)]), f.durchmarsch)}
         <p class="section-f">Nur antippen, wenn jemand alle Stiche gemacht hat.</p>
@@ -619,6 +621,9 @@ function openGameSheet(gameId) {
       }));
       root.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => {
         f.spitzen = Math.max(1, Math.min((Number(f.spitzen) || 1) + Number(b.dataset.step), SUITS[f.type].maxSpitzen)); draw();
+      }));
+      root.querySelectorAll('[data-schieben]').forEach((b) => b.addEventListener('click', () => {
+        f.schieben = Math.max(0, Math.min(3, (f.schieben || 0) + Number(b.dataset.schieben))); draw();
       }));
       const augen = $('#augen', root);
       augen?.addEventListener('input', () => { f.augen = augen.value; $('#save', root).disabled = !isValid(f); $('#prev', root).innerHTML = previewRamsch(f, ctx); });
@@ -647,8 +652,9 @@ function outcomeButtons(f, ctx) {
     </div>${bock}${ready ? '' : '<p class="note">Spieler und Spiel wählen</p>'}`;
 }
 function previewRamsch(f, ctx) {
-  if (f.durchmarsch) return ctx.playing.filter((p) => p !== f.durchmarsch).map((p) => `${esc(p)} +120`).join(' · ');
-  if (f.loser && Number(f.augen) > 0) return `${esc(f.loser)} +${Number(f.augen) * (f.jungfrau ? 2 : 1)}`;
+  const m = 2 ** (f.schieben || 0);
+  if (f.durchmarsch) return ctx.playing.filter((p) => p !== f.durchmarsch).map((p) => `${esc(p)} +${120 * m}`).join(' · ');
+  if (f.loser && Number(f.augen) > 0) return `${esc(f.loser)} +${Number(f.augen) * (f.jungfrau ? 2 : 1) * m}`;
   return '&nbsp;';
 }
 function isValid(f) {
@@ -661,7 +667,7 @@ function cleanGame(f) {
   if (f.kind === 'ramsch') {
     const base = f.durchmarsch ? { kind: 'ramsch', durchmarsch: f.durchmarsch, loser: '', augen: 0, jungfrau: false }
       : { kind: 'ramsch', loser: f.loser, augen: Number(f.augen), jungfrau: !!f.jungfrau, durchmarsch: '' };
-    return { ...base, eingepasst: !!f.eingepasst };
+    return { ...base, schieben: Number(f.schieben) || 0, eingepasst: !!f.eingepasst };
   }
   const g = normalizeSpiel(f);
   return {

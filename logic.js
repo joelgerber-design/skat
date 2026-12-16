@@ -107,10 +107,11 @@ export function computeRound(round, games) {
         deltas[g.declarer] = pts * 2;
       }
     } else if (game.kind === 'ramsch') {
+      const sm = 2 ** (Number(game.schieben) || 0); // jedes Schieben verdoppelt
       if (game.durchmarsch) {
-        for (const p of playing) if (p !== game.durchmarsch) deltas[p] = DURCHMARSCH_POINTS;
+        for (const p of playing) if (p !== game.durchmarsch) deltas[p] = DURCHMARSCH_POINTS * sm;
       } else if (game.loser) {
-        deltas[game.loser] = (Number(game.augen) || 0) * (game.jungfrau ? 2 : 1);
+        deltas[game.loser] = (Number(game.augen) || 0) * (game.jungfrau ? 2 : 1) * sm;
       }
     }
 
@@ -184,8 +185,9 @@ export function describe(game) {
   if (game.kind === 'eingepasst') return 'Eingepasst';
   if (game.kind === 'ramsch') {
     const pre = game.eingepasst ? 'Eingepasst, Ramsch' : 'Ramsch';
-    if (game.durchmarsch) return `${pre} · Durchmarsch ${game.durchmarsch}`;
-    return `${pre} · ${game.loser} ${game.augen} Augen${game.jungfrau ? ' · Jungfrau' : ''}`;
+    const sch = game.schieben ? ` · ${game.schieben}× geschoben` : '';
+    if (game.durchmarsch) return `${pre} · Durchmarsch ${game.durchmarsch}${sch}`;
+    return `${pre} · ${game.loser} ${game.augen} Augen${game.jungfrau ? ' · Jungfrau' : ''}${sch}`;
   }
   const g = normalizeSpiel(game);
   const parts = [SUITS[g.type].label];
