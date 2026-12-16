@@ -1,7 +1,7 @@
-import { schottVotes, schottDecision } from './logic.js?v=32';
+import { schottVotes, schottDecision } from './logic.js?v=33';
 // Datenspeicher: Firebase Firestore (geteilt, live) oder localStorage (Demo ohne Konfiguration).
 // Beide liefern dieselbe Schnittstelle.
-import { firebaseConfig } from './config.js?v=32';
+import { firebaseConfig } from './config.js?v=33';
 
 const FB = 'https://www.gstatic.com/firebasejs/13.5.0/';
 
@@ -57,7 +57,7 @@ async function createFirebaseStore() {
         if (ev) tx.update(evRef, { roundCount: roundNo });
         else tx.set(evRef, { startedAt: round.startedAt, roundCount: 1, startedBy: round.startedBy || null });
         tx.set(ref, { ...round, eveningId: evRef.id, roundNo });
-        tx.set(stateRef, { activeRoundId: ref.id, eveningId: evRef.id });
+        tx.set(stateRef, { ...sd, activeRoundId: ref.id, eveningId: evRef.id });
       });
       return ref.id;
     },
@@ -70,7 +70,7 @@ async function createFirebaseStore() {
           if (cur.exists() && cur.data().status === 'active') throw new RoundActiveError();
         }
         tx.update(fs.doc(db, 'evenings', id), { endedAt: Date.now(), endedBy: by });
-        tx.set(stateRef, { activeRoundId: null, eveningId: null });
+        tx.set(stateRef, { ...sd, activeRoundId: null, eveningId: null });
       });
     },
     async addGame(roundId, game) {
@@ -153,7 +153,7 @@ function createLocalStore() {
     async endEvening(id, by) {
       const db = load(); const a = db.state.activeRoundId;
       if (a && db.rounds[a]?.status === 'active') throw new RoundActiveError();
-      Object.assign(db.evenings[id], { endedAt: Date.now(), endedBy: by }); db.state = { activeRoundId: null, eveningId: null }; save(db);
+      Object.assign(db.evenings[id], { endedAt: Date.now(), endedBy: by }); db.state = { ...db.state, activeRoundId: null, eveningId: null }; save(db);
     },
     async addGame(rid, game) {
       const db = load(); const r = db.rounds[rid];
