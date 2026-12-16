@@ -1,9 +1,9 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, SCHOTT_TIEBREAK,
-} from './logic.js?v=31';
-import { createStore, RoundActiveError } from './store.js?v=31';
-import { abortPasswordHash } from './config.js?v=31';
+} from './logic.js?v=32';
+import { createStore, RoundActiveError } from './store.js?v=32';
+import { abortPasswordHash } from './config.js?v=32';
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -46,7 +46,7 @@ function rolePills(R, p, short = false) {
 
 // ------------------------------------------------------------------ Zustand
 const S = { page: 'runde', state: null, round: null, games: [], rounds: [], log: [], calc: null, detail: null, unsub: [],
-  schott: [], season: null, evening: null, rank: 'gesamt', incLoss: true, incSchott: true, incLegacy: false, player: null };
+  schott: [], season: null, evening: null, rank: 'gesamt', incLoss: false, incSchott: false, incLegacy: false, player: null };
 let store;
 const liveGames = (games) => games.filter((g) => !g.deleted);
 
