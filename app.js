@@ -1,9 +1,9 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport,
-} from './logic.js?v=27';
-import { createStore, RoundActiveError } from './store.js?v=27';
-import { abortPasswordHash } from './config.js?v=27';
+} from './logic.js?v=28';
+import { createStore, RoundActiveError } from './store.js?v=28';
+import { abortPasswordHash } from './config.js?v=28';
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -303,11 +303,11 @@ function renderRanking() {
   const list = Object.values(st).sort((a, b) => amountFor(a, mode) - amountFor(b, mode));
   const detail = (s) => mode === 'verlust' ? `${s.lossCount} ${s.lossCount === 1 ? 'Spiel' : 'Spiele'} verloren`
     : mode === 'schott' ? `${s.schottCount} ${s.schottCount === 1 ? 'Shot' : 'Shots'}`
-    : mode === 'spiele' ? `${s.rounds} Runden · ${s.lost}× verloren`
-    : [`${s.lost}× Runde verloren`, S.incLoss && `${s.lossCount} Verlust`, S.incSchott && `${s.schottCount} Shots`, S.incLegacy && legacyOf(s.player) && `Altlasten ${euro(legacyOf(s.player))}`].filter(Boolean).join(' · ');
+    : mode === 'spiele' ? ''
+    : [S.incLoss && `${s.lossCount} Verlust`, S.incSchott && `${s.schottCount} Shots`, S.incLegacy && legacyOf(s.player) && `Altlasten ${euro(legacyOf(s.player))}`].filter(Boolean).join(' · ');
   const rows = list.map((s, i) => `<button class="row chev" data-action="player" data-arg="${esc(s.player)}">
       <span class="rank">${i + 1}</span>
-      <div class="main"><div class="t">${esc(s.player)}</div><div class="s">${detail(s)}</div></div>
+      <div class="main"><div class="t">${esc(s.player)}</div>${detail(s) ? `<div class="s">${detail(s)}</div>` : ''}</div>
       <div class="r"><b style="color:var(--label)">${euro(amountFor(s, mode))}</b></div></button>`).join('');
   const unassigned = mode === 'gesamt' && S.incLegacy ? (legacy()._unassigned || 0) : 0;
   const sum = list.reduce((a, s) => a + amountFor(s, mode), 0) + unassigned;
