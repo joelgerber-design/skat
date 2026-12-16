@@ -1,10 +1,10 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, SCHOTT_TIEBREAK,
-} from './logic.js?v=38';
-import { createStore, RoundActiveError } from './store.js?v=38';
-import { abortPasswordHash } from './config.js?v=38';
-const APP_VERSION = 38; // mit ./bump.sh hochzählen
+} from './logic.js?v=39';
+import { createStore, RoundActiveError } from './store.js?v=39';
+import { abortPasswordHash } from './config.js?v=39';
+const APP_VERSION = 39; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -512,17 +512,26 @@ function askIdentity() {
 function openStartSheet() {
   if (S.round?.status === 'active') { toast('Es läuft schon eine Runde'); return; }
   const last = S.rounds[0];
-  const f = { seats: [...(last?.seats || PLAYERS)], absent: '', firstDealer: '', showSeats: false };
-  f.onSeg = (k, v) => { if (k === 'absent') f.absent = f.absent === v ? '' : v; else f.firstDealer = v; };
+  const f = { seats: [...(last?.seats || PLAYERS)], absent: '', firstDealer: '', showSeats: false, picked: false };
+  // Gleicher Spieltag: Sitzordnung bleibt, es gibt der, der in der letzten Runde als Nächstes dran gewesen wäre.
+  const sameDay = last && S.state?.eveningId && last.eveningId === S.state.eveningId;
+  const suggested = sameDay && S.round?.id === last.id ? S.calc?.next?.dealer : '';
+  if (sameDay && last.absent && last.absent !== '') f.absent = last.absent;
+  f.onSeg = (k, v) => { if (k === 'absent') f.absent = f.absent === v ? '' : v; else { f.firstDealer = v; f.picked = true; } };
   const draw = () => {
     const active = f.seats.filter((p) => p !== f.absent);
+    if (!f.picked && suggested) {
+      // Fehlt der vorgesehene Geber, gibt der Nächste im Uhrzeigersinn.
+      const i = f.seats.indexOf(suggested);
+      f.firstDealer = i < 0 ? '' : [0, 1, 2, 3].map((k) => f.seats[(i + k) % f.seats.length]).find((p) => active.includes(p)) || '';
+    }
     if (!active.includes(f.firstDealer)) f.firstDealer = '';
     openSheet(`${nav('Neue Runde', `<button class="navbtn bold" id="go" ${f.firstDealer ? '' : 'disabled'}>Starten</button>`)}
       <div class="lbl">Fehlt jemand?</div>
       ${seg('absent', f.seats.map((p) => [p, esc(p)]), f.absent, 'big absent')}
       <div class="lbl">Wer gibt?</div>
       ${seg('dealer', active.map((p) => [p, esc(p)]), f.firstDealer, 'big')}
-      <p class="section-f">Grenze ${limitFor(Date.now())} (501 + ${new Date().getDate()}.)</p>
+      <p class="section-f">${suggested && !f.picked && f.firstDealer ? `${esc(f.firstDealer)} wäre als Nächstes dran gewesen. ` : ''}Grenze ${limitFor(Date.now())} (501 + ${new Date().getDate()}.)</p>
       <div class="lbl">Sitzordnung</div>
       <div class="group">${f.seats.map((p, i) => `<div class="row"><span class="main t">${esc(p)}</span>${i > 0 ? `<button class="navbtn" data-up="${i}">nach oben</button>` : ''}</div>`).join('')}</div>
       <p class="section-f">Im Uhrzeigersinn. Daraus ergibt sich, wer als Nächstes gibt.</p>`, (root) => {
