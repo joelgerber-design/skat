@@ -1,9 +1,9 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
-  lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport,
-} from './logic.js?v=28';
-import { createStore, RoundActiveError } from './store.js?v=28';
-import { abortPasswordHash } from './config.js?v=28';
+  lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, SCHOTT_TIEBREAK,
+} from './logic.js?v=29';
+import { createStore, RoundActiveError } from './store.js?v=29';
+import { abortPasswordHash } from './config.js?v=29';
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -364,20 +364,30 @@ function renderPlayer() {
     ${sch ? `<div class="section-h">Shots</div><div class="group">${sch}</div>` : ''}`;
 }
 
+/** Anwesende: laufende Runde, sonst letzte Runde des offenen Abends, sonst alle vier. */
+function presentPlayers() {
+  if (S.round?.status === 'active') return activePlayers(S.round);
+  const evId = S.state?.eveningId;
+  const last = evId && S.rounds.filter((r) => r.eveningId === evId && r.seats).sort((a, b) => b.startedAt - a.startedAt)[0];
+  return last ? activePlayers(last) : PLAYERS;
+}
+
 function renderPendingSchott() {
   const me = identity().name;
   const pend = S.schott.filter((x) => x.status === 'pending');
   if (!pend.length) return '';
-  return pend.map((x) => {
-    const open = x.required.filter((p) => !x.confirmations?.[p]);
+  return pend.map((x, i) => {
+    const v = schottVotes(x);
+    const open = x.required.filter((p) => !(p in v));
     const mine = open.includes(me);
-    return `<div class="group alert" style="margin-top:8px"><div class="row"><div class="main">
+    const yes = x.required.filter((p) => v[p] === true).length; const no = x.required.filter((p) => v[p] === false).length;
+    return `<div class="group alert" style="margin-top:${i ? 8 : 40}px"><div class="row"><div class="main">
         <div class="t"><b>Shot für ${esc(x.player)}</b></div>
         <div class="s">${esc(x.reason || 'ohne Grund')} · von ${esc(x.createdBy?.by || '?')}</div>
-        <div class="s">${mine ? 'Bitte bestätigen' : `Wartet auf ${esc(names(open))}`}</div>
+        <div class="s">${yes} dafür · ${no} dagegen · ${mine ? 'Deine Stimme fehlt' : `wartet auf ${esc(names(open))}`}</div>
       </div></div>
-      ${mine ? `<div class="row vote"><button class="navbtn" style="color:var(--red)" data-action="vote" data-arg="${esc(x.id)}|0">Ablehnen</button>
-        <button class="navbtn bold" data-action="vote" data-arg="${esc(x.id)}|1">Bestätigen</button></div>` : ''}
+      ${mine ? `<div class="row vote"><button class="navbtn" style="color:var(--red)" data-action="vote" data-arg="${esc(x.id)}|0">Dagegen</button>
+        <button class="navbtn bold" data-action="vote" data-arg="${esc(x.id)}|1">Dafür</button></div>` : ''}
     </div>`;
   }).join('');
 }
@@ -388,22 +398,21 @@ function openSchottSheet() {
   const f = { player: '', reason: '' };
   f.onSeg = (k, v) => { f[k] = v; };
   const draw = () => {
-    const present = S.round?.status === 'active' ? activePlayers(S.round) : PLAYERS;
-    const required = present.filter((p) => p !== f.player);
+    const required = presentPlayers();
     openSheet(`${nav('Shot', `<button class="navbtn bold" id="go" ${f.player ? '' : 'disabled'}>Eintragen</button>`)}
       <div class="lbl">Für wen?</div>${seg('player', PLAYERS.map((p) => [p, esc(p)]), f.player, 'big')}
       <div class="lbl">Grund</div>
       ${seg('reason', [['Karte auf dem Boden', 'Karte am Boden'], ['Verworfen', 'Verworfen'], ['Vergeben', 'Vergeben']], f.reason)}
       <div class="group" style="margin-top:8px"><label class="row"><input class="field" style="text-align:left" id="reason" placeholder="oder anderer Grund" value="${['Karte auf dem Boden', 'Verworfen', 'Vergeben'].includes(f.reason) ? '' : esc(f.reason)}"></label></div>
-      <p class="section-f">${f.player ? `Zählt erst, wenn ${esc(names(required))} auf ${required.length === 1 ? 'seinem' : 'ihren'} Handy${required.length === 1 ? '' : 's'} bestätigt ${required.length === 1 ? 'hat' : 'haben'}${required.includes(me) ? ' (du bestätigst automatisch)' : ''}. Wert ${euro(SCHOTT_CENTS)}.` : `Ein Shot kostet ${euro(SCHOTT_CENTS)}.`}</p>`, (root) => {
+      <p class="section-f">Abstimmen dürfen alle Anwesenden (${esc(names(required))}). Die Mehrheit entscheidet, bei Gleichstand zählt ${SCHOTT_TIEBREAK}s Stimme. Deine Stimme zählt automatisch als „dafür“. Ein Shot kostet ${euro(SCHOTT_CENTS)}.</p>`, (root) => {
       bindCommon(root, f, draw);
       $('#reason', root).addEventListener('input', (e) => { f.reason = e.target.value; root.querySelectorAll('[data-seg=reason] button').forEach((b) => b.classList.remove('on')); });
       $('#go', root).addEventListener('click', async () => {
         f.reason = (f.reason || '').trim();
-        const confirmations = required.includes(me) ? { [me]: Date.now() } : {};
-        const done = required.every((p) => confirmations[p]);
+        const votes = required.includes(me) ? { [me]: true } : {};
+        const status = schottDecision(required, votes);
         await store.addSchott({ player: f.player, reason: f.reason, createdAt: Date.now(), createdBy: who(), roundId: S.round?.id || null,
-          required, confirmations, status: done ? 'confirmed' : 'pending' });
+          required, votes, confirmations: {}, status });
         closeSheet(); toast('Shot eingetragen, wartet auf Bestätigung');
       });
     });
@@ -439,7 +448,7 @@ const actions = {
   },
   order: (v) => { localStorage.setItem('skat-order', v); render(); },
   schott: openSchottSheet,
-  vote: async (arg) => { const [id, yes] = arg.split('|'); const me = identity().name; await store.voteSchott(id, me, yes === '1'); toast(yes === '1' ? 'Bestätigt' : 'Abgelehnt'); },
+  vote: async (arg) => { const [id, yes] = arg.split('|'); const me = identity().name; await store.voteSchott(id, me, yes === '1'); toast(yes === '1' ? 'Dafür gestimmt' : 'Dagegen gestimmt'); },
   back: () => { S.page = 'runde'; render(); scrollTo(0, 0); },
   detail: (id) => {
     detailUnsub.forEach((u) => u());

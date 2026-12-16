@@ -78,3 +78,20 @@ console.log('alle Tests ok');
   assert.deepEqual(settle(round,t,['JoJo']),{inho:0,Piede:400,JoJo:1640,'Joël':200});
   console.log('Jungfrau ok');
 }
+
+{ // Shot-Abstimmung
+  const { schottDecision: D } = await import('../logic.js');
+  const four = ['inho', 'Piede', 'JoJo', 'Joël'];
+  const eq = (a, b, m) => { if (a !== b) throw new Error(`${m}: ${a} != ${b}`); };
+  eq(D(four, { inho: true }), 'pending', '1 von 4');
+  eq(D(four, { inho: true, Piede: true, JoJo: true }), 'confirmed', '3 von 4');
+  eq(D(four, { inho: true, Piede: true, JoJo: false }), 'pending', '2:1 wartet');
+  eq(D(four, { inho: true, Joël: true }), 'confirmed', '2:? mit Joël dafür');
+  eq(D(four, { inho: true, Piede: true, JoJo: false, Joël: false }), 'rejected', '2:2 Joël dagegen');
+  eq(D(four, { inho: false, Joël: false }), 'rejected', 'Joël + 1 dagegen');
+  const three = ['inho', 'Piede', 'JoJo'];
+  eq(D(three, { inho: true, Piede: true }), 'confirmed', '2 von 3');
+  eq(D(three, { inho: true, Piede: false }), 'pending', '1:1 von 3');
+  eq(D(three, { inho: false, Piede: false }), 'rejected', '0:2 von 3');
+  console.log('Shot-Abstimmung ok');
+}

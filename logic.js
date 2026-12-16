@@ -297,3 +297,22 @@ export function blockReport({ round, rounds, schott = [], season, now = Date.now
     `VL gesamt: ${num(vlAll)} €${legacySum ? ` · Summe inkl. Altlasten ${num(legacySum)}` : ''}`,
   ].join('\n');
 }
+
+/** Shot-Abstimmung: alle Anwesenden stimmen ab (auch der Betroffene), Mehrheit entscheidet, bei Gleichstand Joël. */
+export const SCHOTT_TIEBREAK = 'Joël';
+export function schottVotes(d) {
+  const v = { ...(d.votes || {}) };
+  for (const p of Object.keys(d.confirmations || {})) if (!(p in v)) v[p] = true; // ältere Einträge
+  return v;
+}
+export function schottDecision(voters, votes) {
+  const n = voters.length; if (!n) return 'confirmed';
+  const yes = voters.filter((p) => votes[p] === true).length;
+  const no = voters.filter((p) => votes[p] === false).length;
+  if (yes * 2 > n) return 'confirmed';
+  if (no * 2 > n) return 'rejected';
+  const tb = voters.includes(SCHOTT_TIEBREAK) ? votes[SCHOTT_TIEBREAK] : undefined;
+  if (n % 2 === 0 && tb !== undefined && (tb ? yes : no) * 2 === n) return tb ? 'confirmed' : 'rejected';
+  if (yes + no === n) return 'rejected'; // Gleichstand ohne Joël: kein Shot
+  return 'pending';
+}

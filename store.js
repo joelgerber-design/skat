@@ -1,6 +1,7 @@
+import { schottVotes, schottDecision } from './logic.js?v=29';
 // Datenspeicher: Firebase Firestore (geteilt, live) oder localStorage (Demo ohne Konfiguration).
 // Beide liefern dieselbe Schnittstelle.
-import { firebaseConfig } from './config.js?v=28';
+import { firebaseConfig } from './config.js?v=29';
 
 const FB = 'https://www.gstatic.com/firebasejs/13.5.0/';
 
@@ -112,13 +113,12 @@ async function createFirebaseStore() {
   };
 }
 
-/** Stimme für eine Schottrunde: Ablehnung beendet sie, alle Zustimmungen bestätigen sie. */
+/** Stimme für einen Shot: Mehrheit der Anwesenden, bei Gleichstand entscheidet Joël. */
 export function schottVote(d, name, yes) {
   if (d.status !== 'pending' || !d.required.includes(name)) return {};
-  if (!yes) return { status: 'rejected', rejectedBy: name, decidedAt: Date.now() };
-  const confirmations = { ...(d.confirmations || {}), [name]: Date.now() };
-  const done = d.required.every((p) => confirmations[p]);
-  return done ? { confirmations, status: 'confirmed', decidedAt: Date.now() } : { confirmations };
+  const votes = { ...schottVotes(d), [name]: yes };
+  const status = schottDecision(d.required, votes);
+  return status === 'pending' ? { votes } : { votes, status, decidedAt: Date.now() };
 }
 
 // ---------------------------------------------------------------- localStorage (Demo)
