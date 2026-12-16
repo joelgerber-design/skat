@@ -1,10 +1,10 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, SCHOTT_TIEBREAK,
-} from './logic.js?v=35';
-import { createStore, RoundActiveError } from './store.js?v=35';
-import { abortPasswordHash } from './config.js?v=35';
-const APP_VERSION = 35; // mit ./bump.sh hochzählen
+} from './logic.js?v=36';
+import { createStore, RoundActiveError } from './store.js?v=36';
+import { abortPasswordHash } from './config.js?v=36';
+const APP_VERSION = 36; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -558,7 +558,8 @@ function openGameSheet(gameId) {
     : { kind: 'spiel', declarer: '', type: '', spitzen: 1, mitOhne: 'mit', hand: false, schneider: false, schneiderAngesagt: false,
       schwarz: false, schwarzAngesagt: false, ouvert: false, kontraSel: '', manualValue: '', showMore: false });
   f.onSeg = (k, v) => {
-    if (k === 'kind') { f.kind = v === 'eingepasst' ? 'ramsch' : v; f.eingepasst = v === 'eingepasst'; }
+    if (k === 'kind' && v === 'grandhand') { Object.assign(f, { kind: 'spiel', eingepasst: false, type: 'grand', hand: true, declarer: f.declarer || '', spitzen: f.spitzen || 1, mitOhne: f.mitOhne || 'mit', kontraSel: f.kontraSel || '' }); }
+    else if (k === 'kind') { f.kind = v === 'eingepasst' ? 'ramsch' : v; f.eingepasst = v === 'eingepasst'; }
     else if (k === 'kontra') f.kontraSel = v;
     else if (k === 'durchmarsch') { f.durchmarsch = f.durchmarsch === v ? '' : v; if (f.durchmarsch) f.loser = ''; }
     else if (k === 'loser') { f.loser = v; f.durchmarsch = ''; }
@@ -571,7 +572,8 @@ function openGameSheet(gameId) {
     f.kontra = !!f.kontraSel; f.re = f.kontraSel === 're' || f.kontraSel === 'hirsch'; f.hirsch = f.kontraSel === 'hirsch';
     let body = '';
     const kindVal = f.eingepasst ? 'eingepasst' : f.kind;
-    if (ctx.mode !== 'ramsch' || existing) body += `<div class="lbl">Art</div>${seg('kind', [['spiel', 'Spiel'], ['eingepasst', 'Eingepasst'], ...(ctx.mode === 'ramsch' ? [['ramsch', 'Ramsch']] : [])], kindVal)}`;
+    if (ctx.mode === 'ramsch' && !existing) body += `<div class="lbl">Art</div>${seg('kind', [['ramsch', 'Ramsch'], ['grandhand', 'Stattdessen Grand Hand']], f.kind === 'spiel' ? 'grandhand' : 'ramsch')}`;
+    else body += `<div class="lbl">Art</div>${seg('kind', [['spiel', 'Spiel'], ['eingepasst', 'Eingepasst'], ...(ctx.mode === 'ramsch' ? [['ramsch', 'Ramsch']] : [])], kindVal)}`;
     if (f.kind === 'spiel') {
       const g = normalizeSpiel({ ...f, type: f.type || 'kreuz' });
       body += `<div class="lbl">Wer spielt?</div>${seg('declarer', ctx.playing.map((p) => [p, esc(p)]), f.declarer, 'big')}
