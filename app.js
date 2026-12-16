@@ -1,9 +1,9 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
-  lossGamesOf, standings, seasonStart, SCHOTT_CENTS, jungfrauenOf,
-} from './logic.js?v=25';
-import { createStore, RoundActiveError } from './store.js?v=25';
-import { abortPasswordHash } from './config.js?v=25';
+  lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf,
+} from './logic.js?v=26';
+import { createStore, RoundActiveError } from './store.js?v=26';
+import { abortPasswordHash } from './config.js?v=26';
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -46,7 +46,7 @@ function rolePills(R, p, short = false) {
 
 // ------------------------------------------------------------------ Zustand
 const S = { page: 'runde', state: null, round: null, games: [], rounds: [], log: [], calc: null, detail: null, unsub: [],
-  schott: [], season: null, evening: null, rank: 'gesamt', incLoss: true, incSchott: true, player: null };
+  schott: [], season: null, evening: null, rank: 'gesamt', incLoss: true, incSchott: true, incLegacy: false, player: null };
 let store;
 const liveGames = (games) => games.filter((g) => !g.deleted);
 
@@ -289,23 +289,27 @@ function amountFor(s, mode) {
   if (mode === 'spiele') return s.points;
   if (mode === 'verlust') return s.lossCents;
   if (mode === 'schott') return s.schottCents;
-  return s.points + (S.incLoss ? s.lossCents : 0) + (S.incSchott ? s.schottCents : 0);
+  return s.points + (S.incLoss ? s.lossCents : 0) + (S.incSchott ? s.schottCents : 0) + (S.incLegacy ? legacyOf(s.player) : 0);
 }
+function legacy() { return seasonHasOpening(S.season) ? (S.season?.legacy || {}) : {}; }
+function legacyOf(p) { return legacy()[p] || 0; }
 function renderRanking() {
   const st = currentStandings(); const mode = S.rank;
   const list = Object.values(st).sort((a, b) => amountFor(a, mode) - amountFor(b, mode));
   const detail = (s) => mode === 'verlust' ? `${s.lossCount} ${s.lossCount === 1 ? 'Spiel' : 'Spiele'} verloren`
     : mode === 'schott' ? `${s.schottCount} ${s.schottCount === 1 ? 'Shot' : 'Shots'}`
     : mode === 'spiele' ? `${s.rounds} Runden · ${s.lost}× verloren`
-    : [`${s.lost}× Runde verloren`, S.incLoss && `${s.lossCount} Verlust`, S.incSchott && `${s.schottCount} Shots`].filter(Boolean).join(' · ');
+    : [`${s.lost}× Runde verloren`, S.incLoss && `${s.lossCount} Verlust`, S.incSchott && `${s.schottCount} Shots`, S.incLegacy && legacyOf(s.player) && `Altlasten ${euro(legacyOf(s.player))}`].filter(Boolean).join(' · ');
   const rows = list.map((s, i) => `<button class="row chev" data-action="player" data-arg="${esc(s.player)}">
       <span class="rank">${i + 1}</span>
       <div class="main"><div class="t">${esc(s.player)}</div><div class="s">${detail(s)}</div></div>
       <div class="r"><b style="color:var(--label)">${euro(amountFor(s, mode))}</b></div></button>`).join('');
-  const sum = list.reduce((a, s) => a + amountFor(s, mode), 0);
+  const unassigned = mode === 'gesamt' && S.incLegacy ? (legacy()._unassigned || 0) : 0;
+  const sum = list.reduce((a, s) => a + amountFor(s, mode), 0) + unassigned;
   const toggles = mode === 'gesamt' ? `<div class="group" style="margin-top:12px">
       <label class="row"><span class="main t">Verlustspiele einrechnen</span><span class="switch"><input type="checkbox" data-inc="incLoss" ${S.incLoss ? 'checked' : ''}><i></i></span></label>
       <label class="row"><span class="main t">Shots einrechnen</span><span class="switch"><input type="checkbox" data-inc="incSchott" ${S.incSchott ? 'checked' : ''}><i></i></span></label>
+      ${Object.keys(legacy()).length ? `<label class="row"><span class="main t">Altlasten einrechnen</span><span class="switch"><input type="checkbox" data-inc="incLegacy" ${S.incLegacy ? 'checked' : ''}><i></i></span></label>` : ''}
     </div>` : '';
   const rounds = S.rounds.filter((r) => r.status !== 'active' && r.startedAt >= seasonStart(S.season)).map((r) => `
     <button class="row chev" data-action="detail" data-arg="${esc(r.id)}"><div class="main">
@@ -317,7 +321,7 @@ function renderRanking() {
     ${seg('rank', [['gesamt', 'Gesamt'], ['spiele', 'Spiele'], ['verlust', 'Verlust'], ['schott', 'Shots']], mode).replaceAll('type="button"', 'type="button" data-action="rank"').replace(/data-v="(\w+)"/g, 'data-v="$1" data-arg="$1"')}
     ${toggles}
     <div class="section-h">&nbsp;</div>
-    <div class="group">${rows}<div class="row"><span class="main t">Summe</span><span class="r"><b style="color:var(--tint)">${euro(sum)}</b></span></div></div>
+    <div class="group">${rows}${unassigned ? `<div class="row"><span class="main t">Übernahme</span><span class="r">${euro(unassigned)}</span></div>` : ''}<div class="row"><span class="main t">Summe</span><span class="r"><b style="color:var(--tint)">${euro(sum)}</b></span></div></div>
     ${rounds ? `<div class="section-h">Runden</div><div class="group">${rounds}</div>` : ''}
     <div class="section-h">Season</div>
     <div class="group"><label class="row setting"><span class="t">Season endet am</span>
