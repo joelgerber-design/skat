@@ -249,3 +249,51 @@ export function standings({ rounds, schott, season, liveLoss = {}, players = PLA
   }
   return st;
 }
+
+/** Zahl wie auf dem Block: 1.234,56 (ohne €). */
+export function num(cents) {
+  return (cents / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+export const BLOCK_ORDER = ['JoJo', 'Joël', 'inho', 'Piede'];
+
+/**
+ * WhatsApp-Text nach einer Runde, Spalten wie auf dem Papier-Block.
+ * Runde (nur ab Runde 2), Abend, VL des Abends, Stand (Season inkl. Übernahme, ohne VL/Shots).
+ */
+export function blockReport({ round, rounds, schott = [], season, now = Date.now() }) {
+  const upto = rounds.filter((r) => r.status !== 'active' && r.startedAt <= round.startedAt);
+  const evening = upto.filter((r) => r.status === 'finished' && round.eveningId && r.eveningId === round.eveningId);
+  const st = standings({ rounds: upto, schott, season, now });
+  const legacy = seasonHasOpening(season, now) ? (season?.legacy || {}) : {};
+  const ev = {}; const evLoss = {};
+  for (const r of evening) {
+    for (const [p, v] of Object.entries(r.payments || {})) ev[p] = (ev[p] || 0) + v;
+  }
+  for (const r of upto.filter((x) => round.eveningId && x.eveningId === round.eveningId)) {
+    for (const [p, n] of Object.entries(r.lossGames || {})) evLoss[p] = (evLoss[p] || 0) + n * LOSS_GAME_CENTS;
+  }
+  const showRound = evening.length > 1;
+  const pay = round.payments || {};
+  const cols = [['', 5, 'l'], ...(showRound ? [['Runde', 6]] : []), ['Abend', 6], ['VL', 5], ['Stand', 8]];
+  const line = (vals) => vals.map((v, i) => (cols[i][2] === 'l' ? String(v).padEnd(cols[i][1]) : String(v).padStart(cols[i][1]))).join(' ').trimEnd();
+  const sum = (o) => BLOCK_ORDER.reduce((a, p) => a + (o[p] || 0), 0);
+  const stand = Object.fromEntries(BLOCK_ORDER.map((p) => [p, st[p]?.points || 0]));
+  const vlAll = BLOCK_ORDER.reduce((a, p) => a + (st[p]?.lossCents || 0), 0);
+  const legacySum = Object.values(legacy).reduce((a, b) => a + b, 0);
+  const d = new Date(round.endedAt || round.startedAt);
+  const date = d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+  const rows = BLOCK_ORDER.map((p) => line([p, ...(showRound ? [num(pay[p] || 0)] : []), num(ev[p] || 0), evLoss[p] ? num(evLoss[p]) : '-', num(stand[p])]));
+  const total = line(['Summe', ...(showRound ? [num(sum(pay))] : []), num(sum(ev)), num(sum(evLoss)), num(sum(stand) + legacySum)]);
+  const losers = (round.losers || []).join(' & ');
+  return [
+    `🃏 *Skat* · ${date}`,
+    `Runde ${round.roundNo || 1}: ${losers} verliert (Grenze ${round.limit})${round.jungfrauen?.length ? ` · Jungfrau ${round.jungfrauen.join(' & ')}` : ''}`,
+    '```',
+    line(cols.map((c) => c[0])),
+    ...rows,
+    '-'.repeat(line(cols.map((c) => c[0])).length),
+    total,
+    '```',
+    `VL gesamt: ${num(vlAll)} €${legacySum ? ` · Summe inkl. Altlasten ${num(legacySum)}` : ''}`,
+  ].join('\n');
+}

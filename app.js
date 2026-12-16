@@ -1,9 +1,9 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
-  lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf,
-} from './logic.js?v=26';
-import { createStore, RoundActiveError } from './store.js?v=26';
-import { abortPasswordHash } from './config.js?v=26';
+  lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport,
+} from './logic.js?v=27';
+import { createStore, RoundActiveError } from './store.js?v=27';
+import { abortPasswordHash } from './config.js?v=27';
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -249,7 +249,7 @@ function renderEvening(eveningId, compact = false) {
 function renderIdle() {
   const r = S.round; const ev = S.state?.eveningId ? S.evening : null;
   if (ev) {
-    return `<div class="head"><h1 class="large">Abend</h1><div class="head-r"><div class="sub">seit ${fmtTime(ev.startedAt)} · Grenze jetzt ${limitFor(Date.now())}</div></div></div>
+    return `<div class="head"><h1 class="large">Abend</h1><div class="head-r"><div class="sub">seit ${fmtTime(ev.startedAt)} · bis ${limitFor(Date.now())}</div></div></div>
       ${demoNote()}
       ${r && r.eveningId === ev.id ? renderResult(r) : ''}
       ${renderEvening(ev.id)}
@@ -272,7 +272,12 @@ function renderResult(r) {
         <div class="main"><div class="t">${esc(p)}</div><div class="s">${p === r.absent ? 'fehlte · Durchschnitt' : (r.jungfrauen || []).includes(p) ? 'Jungfrau · 0 Punkte · 1 Shot' : (r.jungfrauen?.length ? `(${r.totals?.[p] ?? 0}${losers.includes(p) ? ' + 300' : ''}) × 2` : `${r.totals?.[p] ?? 0}${losers.includes(p) ? ' + 300' : ''}`)}</div></div>
         <div class="r"><b style="color:var(--label)">${euro(pay[p] || 0)}</b></div></div>`).join('')}
       <div class="row"><div class="main t">Kasse</div><div class="r"><b style="color:var(--tint)">${euro(sum)}</b></div></div>
-    </div>`;
+    </div>
+    <div class="group" style="margin-top:12px"><a class="row center" href="${waLink(r)}"><span class="t" style="color:var(--tint)">An WhatsApp-Gruppe senden</span></a></div>`;
+}
+function waLink(r) {
+  const text = blockReport({ round: r, rounds: S.rounds.some((x) => x.id === r.id) ? S.rounds : [...S.rounds, r], schott: S.schott, season: S.season });
+  return 'https://wa.me/?text=' + encodeURIComponent(text);
 }
 
 function seasonLabel() {
