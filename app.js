@@ -1,9 +1,9 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, SCHOTT_CENTS, jungfrauenOf,
-} from './logic.js?v=24';
-import { createStore, RoundActiveError } from './store.js?v=24';
-import { abortPasswordHash } from './config.js?v=24';
+} from './logic.js?v=25';
+import { createStore, RoundActiveError } from './store.js?v=25';
+import { abortPasswordHash } from './config.js?v=25';
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -122,6 +122,7 @@ async function main() {
       toast(v ? 'Season-Ende gespeichert' : 'Season-Ende entfernt');
     }
   });
+  $('#shotBtn').addEventListener('click', openSchottSheet);
   document.addEventListener('click', (e) => {
     const a = e.target.closest('[data-action]'); if (!a || (!$('#view').contains(a) && !$('#dock').contains(a))) return;
     actions[a.dataset.action]?.(a.dataset.arg);
@@ -311,7 +312,7 @@ function renderRanking() {
       <div class="t">${fmtDate(r.startedAt)}</div>
       <div class="s">${r.status === 'aborted' ? 'abgebrochen' : `${esc(names(r.losers || []))} verliert · ${euro(Object.values(r.payments || {}).reduce((a, b) => a + b, 0))}`}</div>
     </div></button>`).join('');
-  return `<div class="navbar"><span></span><button class="navbtn" data-action="schott">Shot</button></div>
+  return `<div class="navbar"></div>
     <h1 class="large">Rangliste</h1><p class="sub">${seasonLabel()} · wenig zahlen ist gut</p>
     ${seg('rank', [['gesamt', 'Gesamt'], ['spiele', 'Spiele'], ['verlust', 'Verlust'], ['schott', 'Shots']], mode).replaceAll('type="button"', 'type="button" data-action="rank"').replace(/data-v="(\w+)"/g, 'data-v="$1" data-arg="$1"')}
     ${toggles}

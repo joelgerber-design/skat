@@ -207,3 +207,10 @@ table.block { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
 .row.setting input.field.date { flex: 1; min-width: 0; width: auto; text-align: right; color: var(--label2); -webkit-appearance: none; appearance: none; background: transparent; }
 .row.setting input.field.date::-webkit-date-and-time-value { text-align: right; }
 .row.setting input.field.date:invalid, .row.setting input.field.date[value=""] { color: var(--label3); }
+
+/* Shot-Knopf: immer oben in der Mitte, ändert das Layout nicht */
+.shot-fab { position: fixed; top: calc(var(--safe-t) + 6px); left: 50%; transform: translateX(-50%); z-index: 7;
+  width: 34px; height: 34px; border-radius: 50%; font-size: 18px; line-height: 34px; text-align: center;
+  background: color-mix(in srgb, var(--cell) 75%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  box-shadow: 0 1px 4px rgba(0,0,0,.12), 0 0 0 .5px var(--sep); }
+.shot-fab:active { transform: translateX(-50%) scale(.9); }
