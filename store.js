@@ -1,7 +1,7 @@
-import { schottVotes, schottDecision } from './logic.js?v=34';
+import { schottVotes, schottDecision } from './logic.js?v=35';
 // Datenspeicher: Firebase Firestore (geteilt, live) oder localStorage (Demo ohne Konfiguration).
 // Beide liefern dieselbe Schnittstelle.
-import { firebaseConfig } from './config.js?v=34';
+import { firebaseConfig } from './config.js?v=35';
 
 const FB = 'https://www.gstatic.com/firebasejs/13.5.0/';
 
@@ -29,6 +29,7 @@ async function createFirebaseStore() {
   return {
     mode: 'firebase',
     onState(cb) { return fs.onSnapshot(stateRef, (s) => cb(s.exists() ? s.data() : {})); },
+    onReset(cb) { return fs.onSnapshot(fs.doc(db, 'meta', 'reset'), (s) => cb(s.exists() ? s.data().at : 0)); },
     onRound(id, cb) { return fs.onSnapshot(roundRef(id), (s) => cb(s.exists() ? { id: s.id, ...s.data() } : null)); },
     onGames(id, cb) {
       return fs.onSnapshot(fs.query(gamesCol(id), fs.orderBy('seq')), (s) => cb(snapList(s)));
@@ -134,6 +135,7 @@ function createLocalStore() {
   return {
     mode: 'local',
     onState: (cb) => sub((db) => cb(db.state)),
+    onReset: (cb) => sub((db) => cb(db.reset || 0)),
     onRound: (id, cb) => sub((db) => cb(db.rounds[id] ? { id, ...db.rounds[id] } : null)),
     onGames: (id, cb) => sub((db) => cb(Object.entries(db.games[id] || {}).map(([gid, g]) => ({ id: gid, ...g })).sort((a, b) => a.seq - b.seq))),
     onRounds: (cb) => sub((db) => cb(Object.entries(db.rounds).map(([id, r]) => ({ id, ...r })).sort((a, b) => b.startedAt - a.startedAt))),

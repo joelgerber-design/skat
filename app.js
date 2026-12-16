@@ -1,10 +1,10 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, SCHOTT_TIEBREAK,
-} from './logic.js?v=34';
-import { createStore, RoundActiveError } from './store.js?v=34';
-import { abortPasswordHash } from './config.js?v=34';
-const APP_VERSION = 34; // mit ./bump.sh hochzählen
+} from './logic.js?v=35';
+import { createStore, RoundActiveError } from './store.js?v=35';
+import { abortPasswordHash } from './config.js?v=35';
+const APP_VERSION = 35; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -93,7 +93,12 @@ async function main() {
     S.rounds = allRounds.filter((r) => (r.startedAt || 0) >= t);
     S.schott = allSchott.filter((x) => (x.createdAt || 0) >= t);
   };
-  store.onState((st) => {
+  // Reset-Zeitpunkt liegt zusätzlich in meta/reset, damit ältere App-Versionen ihn nicht überschreiben.
+  let resetDocAt = 0; let lastState = null;
+  store.onReset((at) => { resetDocAt = at || 0; if (lastState) onStateChange(lastState); });
+  store.onState((raw) => { lastState = raw; onStateChange(raw); });
+  function onStateChange(raw) {
+    const st = { ...raw, resetAt: Math.max(raw.resetAt || 0, resetDocAt) };
     S.state = st; applyReset();
     if (S.round && (S.round.startedAt || 0) < (st.resetAt || 0) && !st.activeRoundId) { currentId = null; subscribeRound(null); }
     if ((st.eveningId || null) !== evId) {
@@ -103,7 +108,7 @@ async function main() {
     const keep = S.round && (S.round.startedAt || 0) >= (st.resetAt || 0) ? S.round.id : null;
     const id = st.activeRoundId || keep || null;
     if (id !== currentId) { currentId = id; subscribeRound(id); } else render();
-  });
+  }
   store.onRounds((rs) => {
     allRounds = rs; applyReset();
     if (!S.state?.activeRoundId && !currentId && S.rounds[0]) { currentId = S.rounds[0].id; subscribeRound(currentId); }
