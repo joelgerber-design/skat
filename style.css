@@ -254,3 +254,4 @@ table.block.day { font-size: 12px; table-layout: auto; }
 .row.hist .t, .row.hist .t b { color: var(--label2); } .row.hist .s { color: var(--label3); }
 .row.subrow { padding-left: 32px; min-height: 36px; }
 .row.subrow .sublbl { font-size: 15px; color: var(--label2); }
+.row.paid .r { color: var(--tint); }
