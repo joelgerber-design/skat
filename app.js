@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
-  lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, heatLevel, lateCents,
-} from './logic.js?v=49';
-import { createStore, RoundActiveError } from './store.js?v=49';
-import { RULES, RULES_INTRO } from './rules.js?v=49';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=49';
-const APP_VERSION = 49; // mit ./bump.sh hochzählen
+  lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, heatLevel, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
+} from './logic.js?v=50';
+import { createStore, RoundActiveError } from './store.js?v=50';
+import { RULES, RULES_INTRO } from './rules.js?v=50';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=50';
+const APP_VERSION = 50; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -148,12 +148,13 @@ function render() {
   if (!store) return;
   const v = $('#view'); const dock = $('#dock');
   let html = ''; let dockHtml = '';
-  const tab = ['rangliste', 'detail', 'player', 'kasse'].includes(S.page) ? 'rangliste' : ['statistik', 'regeln'].includes(S.page) ? S.page : 'runde';
+  const tab = ['rangliste', 'detail', 'player', 'kasse'].includes(S.page) || (S.page === 'spieltag' && S.spieltagFrom === 'rangliste') ? 'rangliste' : ['statistik', 'regeln'].includes(S.page) ? S.page : 'runde';
   document.querySelectorAll('.tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
   if (S.page === 'rangliste') html = renderRanking();
   else if (S.page === 'statistik') html = renderStats();
   else if (S.page === 'regeln') html = renderRules();
   else if (S.page === 'kasse') html = renderKasse();
+  else if (S.page === 'spieltag') html = renderSpieltag();
   else if (S.page === 'detail') html = renderDetail();
   else if (S.page === 'player') html = renderPlayer();
   else {
@@ -255,10 +256,10 @@ function renderEvening(eveningId, compact = false) {
   const perRound = compact ? '' : rounds.map((r) => `<button class="row chev" data-action="detail" data-arg="${esc(r.id)}"><div class="main">
       <div class="t">Runde ${r.roundNo || ''}</div><div class="s">${esc(names(r.losers || []))} verliert${r.jungfrauen?.length ? ` · Jungfrau ${esc(names(r.jungfrauen))}` : ''}</div></div>
       <div class="r">${euro(Object.values(r.payments || {}).reduce((a, b) => a + b, 0))}</div></button>`).join('');
-  return `<div class="section-h">Spieltag bisher · ${rounds.length} ${rounds.length === 1 ? 'Runde' : 'Runden'}</div>
-    <div class="group">${players.map((p) => `<div class="row${compact ? ' tight' : ''}"><span class="main t">${esc(p)}</span><span class="r"><b style="color:var(--label)">${euro(tot[p])}</b></span></div>`).join('')}
+  return `<div class="section-h">Spieltag</div>
+    <div class="group"><button class="row chev" data-action="spieltag" data-arg="${esc(eveningId)}"><div class="main"><div class="t"><b>Spieltag ${dayLabel(rounds[0].startedAt)}</b></div><div class="s">${rounds.length} ${rounds.length === 1 ? 'Runde' : 'Runden'} · Tabelle ansehen</div></div></button>${players.map((p) => `<div class="row${compact ? ' tight' : ''}"><span class="main t">${esc(p)}</span><span class="r"><b style="color:var(--label)">${euro(tot[p])}</b></span></div>`).join('')}
       <div class="row${compact ? ' tight' : ''}"><span class="main t">Kasse</span><span class="r"><b style="color:var(--tint)">${euro(sum)}</b></span></div></div>
-    ${perRound ? `<div class="section-h">Runden heute</div><div class="group">${perRound}</div>` : ''}`;
+    ${perRound ? `<div class="section-h">Runden</div><div class="group">${perRound}</div>` : ''}`;
 }
 
 function renderIdle() {
@@ -333,10 +334,11 @@ function renderRanking() {
       <label class="row"><span class="main t">Verspätungen einrechnen</span><span class="switch"><input type="checkbox" data-inc="incLate" ${S.incLate ? 'checked' : ''}><i></i></span></label>
       ${Object.keys(legacy()).length ? `<label class="row"><span class="main t">Altlasten einrechnen</span><span class="switch"><input type="checkbox" data-inc="incLegacy" ${S.incLegacy ? 'checked' : ''}><i></i></span></label>` : ''}
     </div>` : '';
-  const rounds = S.rounds.filter((r) => r.status !== 'active' && r.startedAt >= seasonStart(S.season)).map((r) => `
-    <button class="row chev" data-action="detail" data-arg="${esc(r.id)}"><div class="main">
-      <div class="t">${fmtDate(r.startedAt)}</div>
-      <div class="s">${r.status === 'aborted' ? 'abgebrochen' : `${esc(names(r.losers || []))} verliert · ${euro(Object.values(r.payments || {}).reduce((a, b) => a + b, 0))}`}</div>
+  const days = spieltage();
+  const rounds = days.map((d) => `
+    <button class="row chev" data-action="spieltag" data-arg="${esc(d.id)}"><div class="main">
+      <div class="t">Spieltag ${dayLabel(d.rounds[0].startedAt)}</div>
+      <div class="s">${d.rounds.length} ${d.rounds.length === 1 ? 'Runde' : 'Runden'} · ${euro(d.rounds.reduce((a, r) => a + Object.values(r.payments || {}).reduce((x, y) => x + y, 0), 0))}</div>
     </div></button>`).join('');
   return `<div class="navbar"></div>
     <h1 class="large">Rangliste</h1><p class="sub">${seasonLabel()} · wenig zahlen ist gut</p>
@@ -344,7 +346,7 @@ function renderRanking() {
     ${toggles}
     <div class="section-h">&nbsp;</div>
     <div class="group">${rows}${unassigned ? `<div class="row"><span class="main t">Übernahme</span><span class="r">${euro(unassigned)}</span></div>` : ''}<div class="row"><span class="main t">Summe</span><span class="r"><b style="color:var(--tint)">${euro(sum)}</b></span></div></div>
-    ${rounds ? `<div class="section-h">Runden</div><div class="group">${rounds}</div>` : ''}
+    ${rounds ? `<div class="section-h">Spieltage</div><div class="group">${rounds}</div>` : ''}
     ${mode === 'schott' ? `<div class="group" style="margin-top:22px"><button class="row center" data-action="shotPay"><span class="t">🥃 Shot bezahlt</span></button></div>
       <p class="section-f">Eintragen nur mit Shot-Passwort.</p>
       <div class="section-h">Bezahlte Shots</div><div class="group">${kasseEntries().filter((e) => e.type === 'shot').map((e) => `<div class="row${e.storno ? ' struck' : ''}"><div class="main">
@@ -475,6 +477,44 @@ function renderDetail() {
 }
 
 let detailUnsub = [];
+// --- Spieltage: Runden gruppiert nach Spieltag
+const dayLabel = (ts) => new Date(ts).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+function spieltage() {
+  const start = seasonStart(S.season); const by = {};
+  for (const r of S.rounds) {
+    if (r.status !== 'finished' || r.startedAt < start) continue;
+    const id = r.eveningId || 'd' + dayLabel(r.startedAt);
+    (by[id] ||= { id, rounds: [] }).rounds.push(r);
+  }
+  return Object.values(by).map((d) => ({ ...d, rounds: d.rounds.sort((a, b) => a.startedAt - b.startedAt) })).sort((a, b) => b.rounds[0].startedAt - a.rounds[0].startedAt);
+}
+function renderSpieltag() {
+  const d = spieltage().find((x) => x.id === S.spieltag);
+  const back = `<div class="navbar"><button class="navbtn" data-action="spieltagBack">‹ Zurück</button></div>`;
+  if (!d) return back + '<p class="sub">Spieltag nicht gefunden.</p>';
+  const ids = new Set(d.rounds.map((r) => r.id));
+  const from = d.rounds[0].startedAt - 6 * 3600e3; const to = (d.rounds.at(-1).endedAt || Date.now()) + 6 * 3600e3;
+  const inDay = (x) => x.status === 'confirmed' && (ids.has(x.roundId) || (!x.roundId && x.createdAt >= from && x.createdAt <= to));
+  const players = BLOCK_ORDER;
+  const cum = Object.fromEntries(players.map((p) => [p, []]));
+  for (const p of players) { let t = 0; for (const r of d.rounds) { t += r.payments?.[p] || 0; cum[p].push(t); } }
+  const vl = (p) => d.rounds.reduce((a, r) => a + (r.lossGames?.[p] || 0), 0) * LOSS_GAME_CENTS;
+  const late = (p) => S.schott.filter((x) => x.kind === 'late' && x.player === p && inDay(x)).reduce((a, x) => a + (x.cents || 0), 0);
+  const shots = (p) => S.schott.filter((x) => x.kind !== 'late' && x.player === p && inDay(x)).length * SCHOTT_CENTS;
+  const total = (p) => (cum[p].at(-1) || 0) + vl(p) + late(p) + shots(p);
+  const n = (c) => (c ? num(c) : '–');
+  const col = (f) => players.reduce((a, p) => a + f(p), 0);
+  const head = `<tr><th></th>${d.rounds.map((r, i) => `<th>R${r.roundNo || i + 1}</th>`).join('')}<th>VL</th><th>Versp.</th><th>Shots</th><th><b>Gesamt</b></th></tr>`;
+  const rows = players.map((p) => `<tr><td class="nm">${esc(p)}</td>${cum[p].map((v) => `<td>${n(v)}</td>`).join('')}<td>${n(vl(p))}</td><td>${n(late(p))}</td><td>${n(shots(p))}</td><td><b>${num(total(p))}</b></td></tr>`).join('');
+  const sum = `<tr class="sum"><td class="nm">Summe</td>${d.rounds.map((_, i) => `<td>${num(col((p) => cum[p][i]))}</td>`).join('')}<td>${n(col(vl))}</td><td>${n(col(late))}</td><td>${n(col(shots))}</td><td><b>${num(col(total))}</b></td></tr>`;
+  const list = d.rounds.map((r) => `<button class="row chev" data-action="detail" data-arg="${esc(r.id)}"><div class="main">
+      <div class="t">Runde ${r.roundNo || ''}</div><div class="s">${esc(names(r.losers || []))} verliert</div></div>
+      <div class="r">${euro(Object.values(r.payments || {}).reduce((a, b) => a + b, 0))}</div></button>`).join('');
+  return `${back}<h1 class="large">Spieltag</h1><p class="sub">${dayLabel(d.rounds[0].startedAt)} · ${d.rounds.length} ${d.rounds.length === 1 ? 'Runde' : 'Runden'}</p>
+    <div class="block-wrap"><table class="block day">${head}${rows}${sum}</table></div>
+    <p class="section-f">Runden kumuliert in €. VL = Verlustspiele, Versp. = Verspätungen, Shots = bestätigte Shots des Tages.</p>
+    <div class="section-h">Runden</div><div class="group">${list}</div>`;
+}
 // --- Kasse (Piede): Zahlungen, bezahlte Shots. Eintragen nur mit Kassen-Passwort.
 const kasseOk = () => localStorage.getItem('skat-kasse') === kassePasswordHash;
 function kasseEntries() {
@@ -646,6 +686,8 @@ const actions = {
     try { await store.endEvening(S.state.eveningId, who()); toast('Spieltag beendet. Gute Nacht!'); }
     catch (e) { toast(e instanceof RoundActiveError ? 'Erst die laufende Runde beenden' : 'Fehler: ' + e.message); }
   },
+  spieltag: (id) => { S.spieltagFrom = S.page; S.spieltag = id; S.page = 'spieltag'; render(); scrollTo(0, 0); },
+  spieltagBack: () => { S.page = S.spieltagFrom === 'rangliste' ? 'rangliste' : 'runde'; render(); scrollTo(0, 0); },
   kasse: () => { S.page = 'kasse'; render(); scrollTo(0, 0); },
   kasseUnlock: () => openKasseUnlock(),
   shotPay: () => openShotPay(),
