@@ -1,10 +1,10 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
-  lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, SCHOTT_TIEBREAK,
-} from './logic.js?v=39';
-import { createStore, RoundActiveError } from './store.js?v=39';
-import { abortPasswordHash } from './config.js?v=39';
-const APP_VERSION = 39; // mit ./bump.sh hochzählen
+  lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, SCHOTT_TIEBREAK, playerStats, heatLevel,
+} from './logic.js?v=40';
+import { createStore, RoundActiveError } from './store.js?v=40';
+import { abortPasswordHash } from './config.js?v=40';
+const APP_VERSION = 40; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -143,9 +143,10 @@ function render() {
   if (!store) return;
   const v = $('#view'); const dock = $('#dock');
   let html = ''; let dockHtml = '';
-  const tab = ['rangliste', 'detail', 'player'].includes(S.page) ? 'rangliste' : 'runde';
+  const tab = ['rangliste', 'detail', 'player'].includes(S.page) ? 'rangliste' : S.page === 'statistik' ? 'statistik' : 'runde';
   document.querySelectorAll('.tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
   if (S.page === 'rangliste') html = renderRanking();
+  else if (S.page === 'statistik') html = renderStats();
   else if (S.page === 'detail') html = renderDetail();
   else if (S.page === 'player') html = renderPlayer();
   else {
@@ -171,7 +172,7 @@ function renderActive() {
   const rows = sorted.map((p) => {
     const score = c.totals[p] || 0; const left = r.limit - score;
     const role = roleOf(p);
-    return `<div class="row score compact${left <= 100 ? ' hot' : ''}">
+    return `<div class="row score compact heat${heatLevel(score, r.limit)}${p === R.geben ? ' dealer' : ''}">
       <div class="main"><span class="t">${esc(p)}</span> ${role}</div>
       <div class="r"><span class="big">${score}</span><span class="left">noch ${left}</span></div>
       <i class="bar" style="width:${Math.min(100, (score / r.limit) * 100)}%"></i>
@@ -437,6 +438,35 @@ function renderDetail() {
 }
 
 let detailUnsub = [];
+// --- Statistik: lädt die Spiele aller Runden der Season
+const statGames = {}; const statSubs = {};
+function renderStats() {
+  const start = seasonStart(S.season);
+  const rounds = S.rounds.filter((r) => r.status !== 'aborted' && r.startedAt >= start);
+  for (const r of rounds) if (!statSubs[r.id]) statSubs[r.id] = store.onGames(r.id, (g) => { statGames[r.id] = g; if (S.page === 'statistik') render(); });
+  const loading = rounds.some((r) => !statGames[r.id] && r.id !== S.round?.id);
+  const withGames = rounds.map((r) => ({ ...r, games: r.id === S.round?.id ? S.games : statGames[r.id] || [] }));
+  const st = playerStats(withGames);
+  const list = Object.values(st).sort((a, b) => b.declared - a.declared);
+  const pct = (x) => `${Math.round(x * 100)} %`;
+  const total = list.reduce((a, s) => a + s.declared, 0);
+  const card = (s) => `<div class="section-h">${esc(s.player)}</div><div class="group">
+      <div class="row"><span class="main t">Spielt selbst</span><span class="r">${s.declared}× <span class="s">von ${s.played} (${pct(s.declareRate)})</span></span></div>
+      <div class="row"><span class="main t">Gewinnt</span><span class="r">${s.won}× <span class="s">${s.declared ? pct(s.winRate) : '–'}</span></span></div>
+      <div class="row"><span class="main t">Ø Spielwert <span class="s">inkl. Bock/Kontra</span></span><span class="r">${s.declared ? Math.round(s.avgValue) : '–'}</span></div>
+      <div class="row"><span class="main t">Bestes Spiel</span><span class="r">${s.bestGame ? `${s.best} <span class="s">${esc(describe(s.bestGame))}</span>` : '–'}</span></div>
+      ${s.favType ? `<div class="row"><span class="main t">Lieblingsspiel</span><span class="r">${SUITS[s.favType].symbol} ${SUITS[s.favType].label} <span class="s">${s.types[s.favType]}×</span></span></div>` : ''}
+      <div class="row"><span class="main t">Ramsch verloren</span><span class="r">${s.ramschLost}× <span class="s">von ${s.ramschPlayed}</span></span></div>
+      <div class="row"><span class="main t">Runden verloren</span><span class="r">${s.roundsLost}× <span class="s">von ${s.rounds}</span></span></div>
+    </div>`;
+  const bars = list.map((s) => `<div class="row"><span class="main t">${esc(s.player)}</span>
+      <div class="stat-bar"><i style="width:${total ? (s.declared / Math.max(...list.map((x) => x.declared))) * 100 : 0}%"></i><i class="won" style="width:${total ? (s.won / Math.max(...list.map((x) => x.declared))) * 100 : 0}%"></i></div>
+      <span class="r">${s.won}/${s.declared}</span></div>`).join('');
+  return `<div class="navbar"></div><h1 class="large">Statistik</h1><p class="sub">${seasonLabel()} · nur Spiele in der App${loading ? ' · lädt…' : ''}</p>
+    <div class="section-h">Gewonnen / selbst gespielt</div><div class="group">${bars}</div>
+    <p class="section-f">Dunkel = gewonnen, hell = selbst gespielt.</p>
+    ${list.map(card).join('')}`;
+}
 const actions = {
   start: openStartSheet,
   add: () => openGameSheet(null),

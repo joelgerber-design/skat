@@ -319,3 +319,40 @@ export function schottDecision(voters, votes) {
   if (yes + no === n) return 'rejected'; // Gleichstand ohne Joël: kein Shot
   return 'pending';
 }
+
+/** Statistik über Runden (mit games). Je Spieler: mitgespielt, Alleinspiele, gewonnen, Spielwerte, Ramsch, Runden. */
+export function playerStats(roundsWithGames, players = PLAYERS) {
+  const st = Object.fromEntries(players.map((p) => [p, { player: p, played: 0, declared: 0, won: 0, lost: 0, valueSum: 0, best: 0, bestGame: null,
+    types: {}, ramschPlayed: 0, ramschLost: 0, rounds: 0, roundsLost: 0, jungfrau: 0 }]));
+  for (const r of roundsWithGames) {
+    if (r.status === 'aborted') continue;
+    const c = computeRound(r, (r.games || []).filter((g) => !g.deleted));
+    for (const row of c.rows) {
+      const g = row.game;
+      for (const p of row.playing) if (st[p]) { st[p].played += 1; if (g.kind === 'ramsch') st[p].ramschPlayed += 1; }
+      if (g.kind === 'spiel' && st[g.declarer]) {
+        const s = st[g.declarer]; const v = row.value * row.mult;
+        s.declared += 1; g.won ? s.won += 1 : s.lost += 1; s.valueSum += v;
+        s.types[g.type] = (s.types[g.type] || 0) + 1;
+        if (g.won && v > s.best) { s.best = v; s.bestGame = g; }
+      }
+      if (g.kind === 'ramsch' && g.loser && st[g.loser]) st[g.loser].ramschLost += 1;
+    }
+    if (r.status === 'finished') for (const p of activePlayers(r)) if (st[p]) {
+      st[p].rounds += 1; if ((r.losers || []).includes(p)) st[p].roundsLost += 1; if ((r.jungfrauen || []).includes(p)) st[p].jungfrau += 1;
+    }
+  }
+  for (const s of Object.values(st)) {
+    s.winRate = s.declared ? s.won / s.declared : 0;
+    s.declareRate = s.played ? s.declared / s.played : 0;
+    s.avgValue = s.declared ? s.valueSum / s.declared : 0;
+    s.favType = Object.entries(s.types).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+  }
+  return st;
+}
+
+/** Farbstufe nach Anteil an der Grenze: 0 dunkelgrün … 4 rot. */
+export function heatLevel(score, limit) {
+  const q = limit ? score / limit : 0;
+  return q < 0.2 ? 0 : q < 0.4 ? 1 : q < 0.6 ? 2 : q < 0.8 ? 3 : 4;
+}

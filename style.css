@@ -215,3 +215,16 @@ table.block { width: 100%; border-collapse: collapse; font-variant-numeric: tabu
   box-shadow: 0 1px 4px rgba(0,0,0,.12), 0 0 0 .5px var(--sep); }
 .shot-fab:active { transform: translateX(-50%) scale(.9); }
 a.row { text-decoration: none; }
+
+/* Punkte-Farbstufen nach Anteil an der Grenze */
+.score.heat0 { --heat: #248a3d; } .score.heat1 { --heat: #34c759; } .score.heat2 { --heat: #ffb340; }
+.score.heat3 { --heat: #ff7a00; } .score.heat4 { --heat: #ff3b30; }
+@media (prefers-color-scheme: dark) { .score.heat0 { --heat: #30d158; } .score.heat1 { --heat: #7ee89a; } .score.heat2 { --heat: #ffc566; } .score.heat3 { --heat: #ff8c1a; } .score.heat4 { --heat: #ff453a; } }
+.score[class*=heat] .big { color: var(--heat); }
+.score[class*=heat] .bar { background: var(--heat); opacity: 1; height: 3px; }
+.score.dealer { background: var(--fill); }
+/* Statistik */
+.stat-bar { flex: 1; position: relative; height: 10px; border-radius: 5px; overflow: hidden; margin: 0 10px; }
+.stat-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(52,199,89,.3); border-radius: 5px; }
+.stat-bar i.won { background: var(--tint-bg); }
+.group .row .r .s { font-size: 13px; color: var(--label2); margin-left: 4px; }
