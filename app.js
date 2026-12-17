@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, teamStats, heatLevel, displayText, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=65';
-import { createStore, RoundActiveError } from './store.js?v=65';
-import { RULES, RULES_INTRO } from './rules.js?v=65';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=65';
-const APP_VERSION = 65; // mit ./bump.sh hochzählen
+} from './logic.js?v=66';
+import { createStore, RoundActiveError } from './store.js?v=66';
+import { RULES, RULES_INTRO } from './rules.js?v=66';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=66';
+const APP_VERSION = 66; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -558,17 +558,18 @@ function kasseEntries() {
   return Object.entries(S.kasse || {}).map(([id, e]) => ({ id, ...e })).filter((e) => (e.ts || 0) >= start).sort((a, b) => b.ts - a.ts);
 }
 function kasseSummary() {
-  // Offen = Gesamtbetrag der Season (Spiele + Verlustspiele + Shots + Verspätungen) minus alles Bezahlte.
-  const st = currentStandings(); const es = kasseEntries().filter((e) => !e.storno);
+  // Offen = Gesamtbetrag der Season (Spiele + Verlustspiele + Verspätungen, ohne Shots – die laufen über „Shot bezahlt“) minus Zahlungen.
+  const st = currentStandings(); const es = kasseEntries().filter((e) => !e.storno && e.type !== 'shot');
   return Object.fromEntries(PLAYERS.map((p) => {
-    const s = st[p]; const total = s.points + s.lossCents + s.schottCents + s.lateCents;
-    const paid = es.filter((e) => e.player === p && !(e.type === 'shot' && e.how === 'bestellt')).reduce((a, e) => a + (e.cents || 0), 0);
+    const s = st[p]; const total = s.points + s.lossCents + s.lateCents;
+    const paid = es.filter((e) => e.player === p).reduce((a, e) => a + (e.cents || 0), 0);
     return [p, { total, paid, open: total - paid }];
   }));
 }
 function renderKasse() {
-  const sum = kasseSummary(); const es = kasseEntries(); const ok = kasseOk();
+  const sum = kasseSummary(); const es = kasseEntries().filter((e) => e.type !== 'shot'); const ok = kasseOk();
   const totalPaid = Object.values(sum).reduce((a, s) => a + s.paid, 0);
+  const totalAll = Object.values(sum).reduce((a, s) => a + s.total, 0); const totalOpen = Object.values(sum).reduce((a, s) => a + Math.max(0, s.open), 0);
   const rows = PLAYERS.map((p) => { const s = sum[p]; return `<div class="row"><div class="main"><div class="t">${esc(p)}</div>
       <div class="s">Gesamt ${euro(s.total)} · bezahlt ${euro(s.paid)}</div></div>
       <div class="r"><b style="color:${s.open > 0 ? 'var(--red)' : 'var(--tint)'}">${euro(s.open)}</b></div></div>`; }).join('');
@@ -579,6 +580,7 @@ function renderKasse() {
       ${ok && !e.storno ? `<button class="navbtn" style="color:var(--red);margin-left:10px" data-action="kasseStorno" data-arg="${esc(e.id)}">Storno</button>` : ''}</div>`).join('');
   return `<div class="navbar"><button class="navbtn" data-action="history">‹ Rangliste</button></div>
     <h1 class="large">Kasse</h1><p class="sub">${seasonLabel()} · eingezahlt ${euro(totalPaid)}</p>
+    <div class="group"><div class="row"><div class="main"><div class="t"><b>Gesamt offen</b></div><div class="s">ohne Shots</div></div><div class="r"><b style="color:var(--label)">${euro(totalOpen)}</b> <span class="s">von ${euro(totalAll)}</span></div></div></div>
     <div class="section-h">Offen</div><div class="group">${rows}</div>
     ${ok ? `<div class="group" style="margin-top:16px"><button class="row center" data-action="kassePay"><span class="t">💶 Zahlung eintragen</span></button></div>`
       : `<div class="group" style="margin-top:16px"><button class="row center" data-action="kasseUnlock"><span class="t">🔒 Kasse entsperren</span></button></div>
