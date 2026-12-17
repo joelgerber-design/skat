@@ -1,7 +1,11 @@
 // Reine Rechenlogik für das Skat-Scoreboard. Keine DOM- oder Firebase-Abhängigkeiten.
 // Alle Punkte sind Cent. Punkte sind "schlecht": wer zuerst über die Grenze geht, verliert.
 
-export const PLAYERS = ['inho', 'Piede', 'JoJo', 'Joël'];
+export const PLAYERS = ['inho', 'JoJo', 'Piede', 'Joël'];
+// Interne Schlüssel bleiben (Daten in Firestore), angezeigt wird so:
+export const DISPLAY_NAME = { inho: 'Inho', JoJo: 'Jojo' };
+export const displayName = (p) => DISPLAY_NAME[p] ?? p;
+export const displayText = (t) => String(t).replace(/\binho\b/g, 'Inho').replace(/\bJoJo\b/g, 'Jojo');
 
 export const SUITS = {
   kreuz: { label: 'Kreuz', symbol: '♣', base: 12, maxSpitzen: 11 },
@@ -285,7 +289,7 @@ export function blockReport({ round, rounds, schott = [], season, now = Date.now
   const date = d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
   const table = [
     line(cols.map((c) => c[0])),
-    ...BLOCK_ORDER.map((p) => line([p, num(pay[p] || 0), vl[p] ? num(vl[p]) : '-', num(stand[p])])),
+    ...BLOCK_ORDER.map((p) => line([displayName(p), num(pay[p] || 0), vl[p] ? num(vl[p]) : '-', num(stand[p])])),
     '-'.repeat(27),
     line(['Summe', num(sum(pay)), num(sum(vl)), num(sum(stand) + legacySum)]),
   ];
@@ -295,7 +299,7 @@ export function blockReport({ round, rounds, schott = [], season, now = Date.now
     `🃏 *Skat* · ${date}`,
     `*Runde ${round.roundNo || 1}:* ${losers} verliert (bis ${round.limit})${round.jungfrauen?.length ? `, Jungfrau ${round.jungfrauen.join(' & ')}` : ''}`,
     '```' + table.join('\n') + '```',
-    ...(evening.length > 1 ? [`Spieltag (${evening.length} Runden): ${BLOCK_ORDER.map((p) => `${p} ${num(tag[p] || 0)}`).join(', ')}`] : []),
+    ...(evening.length > 1 ? [`Spieltag (${evening.length} Runden): ${BLOCK_ORDER.map((p) => `${displayName(p)} ${num(tag[p] || 0)}`).join(', ')}`] : []),
   ].join('\n');
 }
 

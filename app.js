@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
-  lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, heatLevel, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=53';
-import { createStore, RoundActiveError } from './store.js?v=53';
-import { RULES, RULES_INTRO } from './rules.js?v=53';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=53';
-const APP_VERSION = 53; // mit ./bump.sh hochzählen
+  lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, heatLevel, displayText, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
+} from './logic.js?v=54';
+import { createStore, RoundActiveError } from './store.js?v=54';
+import { RULES, RULES_INTRO } from './rules.js?v=54';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=54';
+const APP_VERSION = 54; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -13,6 +13,14 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const fmtTime = (ts) => new Date(ts).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 const fmtDate = (ts) => new Date(ts).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' });
 const names = (arr) => arr.length <= 1 ? (arr[0] || '') : `${arr.slice(0, -1).join(', ')} & ${arr.at(-1)}`;
+
+// Anzeige-Namen (Inho, Jojo) in allen sichtbaren Texten, Daten-Schlüssel bleiben unverändert
+function fixNames(root) {
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) { const t = displayText(n.data); if (t !== n.data) n.data = t; }
+}
+new MutationObserver((ms) => { for (const m of ms) { if (m.type === 'characterData') fixNames(m.target.parentNode || m.target); else m.addedNodes.forEach((n) => fixNames(n.nodeType === 3 ? n.parentNode : n)); } })
+  .observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
