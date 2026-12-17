@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, teamStats, heatLevel, displayText, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=64';
-import { createStore, RoundActiveError } from './store.js?v=64';
-import { RULES, RULES_INTRO } from './rules.js?v=64';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=64';
-const APP_VERSION = 64; // mit ./bump.sh hochzählen
+} from './logic.js?v=65';
+import { createStore, RoundActiveError } from './store.js?v=65';
+import { RULES, RULES_INTRO } from './rules.js?v=65';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=65';
+const APP_VERSION = 65; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -580,7 +580,6 @@ function renderKasse() {
   return `<div class="navbar"><button class="navbtn" data-action="history">‹ Rangliste</button></div>
     <h1 class="large">Kasse</h1><p class="sub">${seasonLabel()} · eingezahlt ${euro(totalPaid)}</p>
     <div class="section-h">Offen</div><div class="group">${rows}</div>
-    <p class="section-f">Gesamt = Spiele + Verlustspiele + Shots + Verspätungen der Season.</p>
     ${ok ? `<div class="group" style="margin-top:16px"><button class="row center" data-action="kassePay"><span class="t">💶 Zahlung eintragen</span></button></div>`
       : `<div class="group" style="margin-top:16px"><button class="row center" data-action="kasseUnlock"><span class="t">🔒 Kasse entsperren</span></button></div>
       <p class="section-f">Eintragen kann nur, wer das Kassen-Passwort kennt.</p>`}
