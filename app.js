@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, teamStats, heatLevel, displayText, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=69';
-import { createStore, RoundActiveError } from './store.js?v=69';
-import { RULES, RULES_INTRO } from './rules.js?v=69';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=69';
-const APP_VERSION = 69; // mit ./bump.sh hochzählen
+} from './logic.js?v=70';
+import { createStore, RoundActiveError } from './store.js?v=70';
+import { RULES, RULES_INTRO } from './rules.js?v=70';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=70';
+const APP_VERSION = 70; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -428,7 +428,7 @@ function renderShotPlayer() {
       .map((e) => ({ ts: e.ts, html: `<div class="t">${e.how === 'altlast' ? '📒' : '✓'} ${e.count} ${e.count === 1 ? 'Shot' : 'Shots'} ${e.how === 'altlast' ? 'in Altlasten umgewandelt' : 'bezahlt'}</div><div class="s">${fmtDate(e.ts)} ${new Date(e.ts).getFullYear()}${e.storno ? ' · storniert' : ''}</div>`, r: `−${euro(e.cents || 0)}`, cls: e.storno ? ' struck' : ' paid' })),
   ].sort((a, b) => b.ts - a.ts);
   const rows = ev.map((x) => `<div class="row${x.cls}"><div class="main">${x.html}</div><div class="r">${x.r}</div></div>`).join('')
-    + (op ? `<div class="row"><div class="main"><div class="t">🥃 ${op} ${op === 1 ? 'Shot' : 'Shots'} übernommen</div><div class="s">vom Block, bis 27.04.2026</div></div><div class="r">+${euro(op * SCHOTT_CENTS)}</div></div>` : '');
+    + (op ? `<div class="row"><div class="main"><div class="t">🥃 ${op} ${op === 1 ? 'Shot' : 'Shots'} ohne Datum</div><div class="s">aus dem Chat, vor dem 24.01.2026</div></div><div class="r">+${euro(op * SCHOTT_CENTS)}</div></div>` : '');
   return `<div class="navbar"><button class="navbtn" data-action="history">‹ Rangliste</button></div>
     <h1 class="large">${esc(p)}</h1><p class="sub">Shots · ${seasonLabel()}</p>
     <div class="group">
