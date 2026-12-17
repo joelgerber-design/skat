@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, teamStats, heatLevel, displayText, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=79';
-import { createStore, RoundActiveError } from './store.js?v=79';
-import { RULES, RULES_INTRO } from './rules.js?v=79';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=79';
-const APP_VERSION = 79; // mit ./bump.sh hochzählen
+} from './logic.js?v=80';
+import { createStore, RoundActiveError } from './store.js?v=80';
+import { RULES, RULES_INTRO } from './rules.js?v=80';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=80';
+const APP_VERSION = 80; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -1097,14 +1097,19 @@ async function deleteGame(existing, btn) {
 }
 
 function openAbortSheet() {
+  const ok = UNLOCK['skat-abort'] === abortPasswordHash;
   openSheet(`${nav('Runde abbrechen')}
-    <div class="lbl">Passwort</div>
-    <div class="group"><label class="row"><input class="field" style="text-align:left" type="password" id="pw" placeholder="Passwort" autocomplete="off"></label></div>
+    ${ok ? '' : `<div class="lbl">Passwort</div>
+    <div class="group"><label class="row"><input class="field" style="text-align:left" type="password" id="pw" placeholder="Passwort" autocomplete="off"></label></div>`}
     <p class="section-f">Die Runde endet ohne Abrechnung und bleibt im Verlauf.</p>
     <button class="btn red" id="doAbort" style="margin-top:22px">Runde abbrechen</button>`, (root) => {
     root.querySelector('[data-close]').addEventListener('click', closeSheet);
     $('#doAbort', root).addEventListener('click', async () => {
-      if (await sha256($('#pw', root).value.trim()) !== abortPasswordHash) { toast('Falsches Passwort'); return; }
+      if (!ok) {
+        const h = await sha256($('#pw', root).value.trim());
+        if (h !== abortPasswordHash) { toast('Falsches Passwort'); return; }
+        UNLOCK['skat-abort'] = h;
+      }
       const r = S.round;
       await store.endRound(r.id, { status: 'aborted', endedAt: Date.now(), endedBy: who(), totals: S.calc.totals, lossGames: lossGamesOf(S.games) });
       await store.log({ ts: Date.now(), roundId: r.id, action: 'round-aborted', ...who() });
