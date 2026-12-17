@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, teamStats, heatLevel, displayText, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=73';
-import { createStore, RoundActiveError } from './store.js?v=73';
-import { RULES, RULES_INTRO } from './rules.js?v=73';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=73';
-const APP_VERSION = 73; // mit ./bump.sh hochzählen
+} from './logic.js?v=74';
+import { createStore, RoundActiveError } from './store.js?v=74';
+import { RULES, RULES_INTRO } from './rules.js?v=74';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=74';
+const APP_VERSION = 74; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -675,16 +675,20 @@ function openKasseUnlock() {
   });
 }
 function openKasseStand() {
-  let amount = '';
+  let amount = ''; let note = '';
   const cents = () => Math.round(Number(String(amount).replace(/\./g, '').replace(',', '.')) * 100);
   openSheet(`${nav('Kassenstand', '<button class="navbtn bold" id="go" disabled>Speichern</button>')}
     <div class="group"><label class="row"><span class="main t">Betrag in der Kasse</span><input class="field" id="amount" inputmode="decimal" placeholder="0,00 €"></label></div>
+    <div class="lbl">Notiz (Pflicht)</div><div class="group"><label class="row"><input class="field" style="text-align:left" id="note" placeholder="z. B. nachgezählt, Ausgabe Getränke"></label></div>
     <p class="section-f">Wie viel Geld gerade tatsächlich in der Kasse ist. Der alte Stand bleibt im Verlauf.</p>`, (root) => {
     root.querySelector('[data-close]').addEventListener('click', closeSheet);
-    $('#amount', root).addEventListener('input', (e) => { amount = e.target.value; $('#go', root).disabled = !(String(amount).trim() && cents() >= 0); });
+    const upd = () => { $('#go', root).disabled = !(String(amount).trim() && cents() >= 0 && note.trim()); };
+    $('#amount', root).addEventListener('input', (e) => { amount = e.target.value; upd(); });
+    $('#note', root).addEventListener('input', (e) => { note = e.target.value; upd(); });
     $('#go', root).addEventListener('click', async () => {
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-      await store.addKasse(id, { type: 'stand', cents: cents(), ts: Date.now(), by: who() });
+      if (!note.trim()) { toast('Bitte eine Notiz eingeben'); return; }
+      await store.addKasse(id, { type: 'stand', cents: cents(), note: note.trim(), ts: Date.now(), by: who() });
       closeSheet(); toast('Kassenstand gespeichert');
     });
     setTimeout(() => $('#amount', root)?.focus(), 50);
