@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, teamStats, heatLevel, displayText, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=70';
-import { createStore, RoundActiveError } from './store.js?v=70';
-import { RULES, RULES_INTRO } from './rules.js?v=70';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=70';
-const APP_VERSION = 70; // mit ./bump.sh hochzählen
+} from './logic.js?v=71';
+import { createStore, RoundActiveError } from './store.js?v=71';
+import { RULES, RULES_INTRO } from './rules.js?v=71';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=71';
+const APP_VERSION = 71; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -598,9 +598,8 @@ function renderKasse() {
     <h1 class="large">Kasse</h1><p class="sub">${seasonLabel()} · eingezahlt ${euro(totalPaid)}</p>
     <div class="group"><div class="row"><div class="main"><div class="t"><b>Gesamt offen</b></div><div class="s">ohne Shots</div></div><div class="r"><b style="color:var(--label)">${euro(totalOpen)}</b> <span class="s">von ${euro(totalAll)}</span></div></div></div>
     <div class="section-h">Offen</div><div class="group">${rows}</div>
-    ${ok ? `<div class="group" style="margin-top:16px"><button class="row center" data-action="kassePay"><span class="t">💶 Zahlung eintragen</span></button></div>`
-      : `<div class="group" style="margin-top:16px"><button class="row center" data-action="kasseUnlock"><span class="t">🔒 Kasse entsperren</span></button></div>
-      <p class="section-f">Eintragen kann nur, wer das Kassen-Passwort kennt.</p>`}
+    <div class="group" style="margin-top:16px"><button class="row center" data-action="kassePay"><span class="t">💶 Zahlung eintragen</span></button></div>
+    ${ok ? '' : '<p class="section-f">Fragt nach dem Kassen-Passwort.</p>'}
     <div class="section-h">Zahlungen</div><div class="group">${list || '<div class="row"><span class="main s">Noch keine Zahlungen</span></div>'}</div>`;
 }
 function shotsPaidOf(p) { return kasseEntries().filter((e) => !e.storno && e.player === p && e.type === 'shot').reduce((a, e) => a + (e.count || 0), 0); }
@@ -616,16 +615,10 @@ function openShotPay(conv = false) {
       <div class="group" style="margin-top:16px"><div class="row"><span class="main t">Anzahl Shots</span>
         <div class="stepper"><button data-cnt="-1">−</button><b>${f.count}</b><button data-cnt="1">+</button></div></div>
         <div class="row"><span class="main t">Betrag</span><span class="r">${euro(f.count * SCHOTT_CENTS)}</span></div></div>
-      ${unlocked() ? '' : `<div class="lbl">Passwort</div><div class="group"><label class="row"><input class="field" style="text-align:left" type="password" id="pw" placeholder="Shot-Passwort" autocomplete="off"></label></div>`}
       <p class="section-f">In Klammern: offene Shots. ${conv ? 'Die Shots gelten dann als erledigt, der Betrag kommt in der Kasse zu den Altlasten.' : 'Der Betrag wird in der Kasse als bezahlt verbucht.'}</p>`, (root) => {
       bindCommon(root, f, draw);
       root.querySelectorAll('[data-cnt]').forEach((b) => b.addEventListener('click', () => { f.count = Math.max(1, f.count + Number(b.dataset.cnt)); draw(); }));
       $('#go', root).addEventListener('click', async () => {
-        if (!unlocked()) {
-          const h = await sha256($('#pw', root).value.trim());
-          if (h !== shotPasswordHash) { toast('Falsches Passwort'); return; }
-          localStorage.setItem('skat-shot', h);
-        }
         const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
         await store.addKasse(id, { type: 'shot', player: f.player, count: f.count, how: conv ? 'altlast' : 'kasse', cents: f.count * SCHOTT_CENTS, ts: Date.now(), by: who() });
         closeSheet(); toast(`${f.count} ${f.count === 1 ? 'Shot' : 'Shots'} ${conv ? 'in Altlasten umgewandelt' : 'bezahlt'}`);
@@ -633,6 +626,24 @@ function openShotPay(conv = false) {
     });
   };
   draw();
+}
+function shotOk() { return localStorage.getItem('skat-shot') === shotPasswordHash || kasseOk(); }
+/** Passwort direkt beim Antippen abfragen, danach gleich weiter zum Formular. */
+function openUnlock(kind, then) {
+  const shot = kind === 'shot';
+  openSheet(`${nav(shot ? 'Shot-Passwort' : 'Kassen-Passwort', '<button class="navbtn bold" id="go">Weiter</button>')}
+    <div class="group"><label class="row"><input class="field" style="text-align:left" type="password" id="pw" placeholder="Passwort" autocomplete="off"></label></div>
+    <p class="section-f">Das Handy bleibt danach entsperrt.</p>`, (root) => {
+    root.querySelector('[data-close]').addEventListener('click', closeSheet);
+    const go = async () => {
+      const h = await sha256($('#pw', root).value.trim());
+      if (h !== (shot ? shotPasswordHash : kassePasswordHash)) { toast('Falsches Passwort'); return; }
+      localStorage.setItem(shot ? 'skat-shot' : 'skat-kasse', h); then();
+    };
+    $('#go', root).addEventListener('click', go);
+    $('#pw', root).addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    setTimeout(() => $('#pw', root)?.focus(), 50);
+  });
 }
 function openKasseUnlock() {
   openSheet(`${nav('Kasse entsperren')}
@@ -762,9 +773,9 @@ const actions = {
   spieltagBack: () => { S.page = S.spieltagFrom === 'rangliste' ? 'rangliste' : 'runde'; render(); scrollTo(0, 0); },
   kasse: () => { S.page = 'kasse'; render(); scrollTo(0, 0); },
   kasseUnlock: () => openKasseUnlock(),
-  shotPay: () => openShotPay(),
-  shotConv: () => openShotPay(true),
-  kassePay: () => openKassePay(),
+  shotPay: () => (shotOk() ? openShotPay() : openUnlock('shot', () => openShotPay())),
+  shotConv: () => (shotOk() ? openShotPay(true) : openUnlock('shot', () => openShotPay(true))),
+  kassePay: () => (kasseOk() ? openKassePay() : openUnlock('kasse', openKassePay)),
   kasseStorno: async (id) => {
     const b = document.querySelector(`[data-action=kasseStorno][data-arg="${id}"]`);
     if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Sicher?'; return; }
