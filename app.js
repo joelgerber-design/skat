@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, heatLevel, displayText, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=54';
-import { createStore, RoundActiveError } from './store.js?v=54';
-import { RULES, RULES_INTRO } from './rules.js?v=54';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=54';
-const APP_VERSION = 54; // mit ./bump.sh hochzählen
+} from './logic.js?v=55';
+import { createStore, RoundActiveError } from './store.js?v=55';
+import { RULES, RULES_INTRO } from './rules.js?v=55';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=55';
+const APP_VERSION = 55; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -663,20 +663,31 @@ function renderStats() {
   const list = Object.values(st).sort((a, b) => b.declared - a.declared);
   const pct = (x) => `${Math.round(x * 100)} %`;
   const total = list.reduce((a, s) => a + s.declared, 0);
+  const xy = (label, x, y) => `<div class="row"><span class="main t">${label}</span><span class="r">${x}× <span class="s">von ${y}${y ? ` (${pct(x / y)})` : ''}</span></span></div>`;
   const card = (s) => `<div class="section-h">${esc(s.player)}</div><div class="group">
       <div class="row"><span class="main t">Spielt selbst</span><span class="r">${s.declared}× <span class="s">von ${s.played} (${pct(s.declareRate)})</span></span></div>
       <div class="row"><span class="main t">Gewinnt</span><span class="r">${s.won}× <span class="s">${s.declared ? pct(s.winRate) : '–'}</span></span></div>
       <div class="row"><span class="main t">Ø Spielwert <span class="s">inkl. Bock/Kontra</span></span><span class="r">${s.declared ? Math.round(s.avgValue) : '–'}</span></div>
       <div class="row"><span class="main t">Bestes Spiel</span><span class="r">${s.bestGame ? `${s.best} <span class="s">${esc(describe(s.bestGame))}</span>` : '–'}</span></div>
       ${s.favType ? `<div class="row"><span class="main t">Lieblingsspiel</span><span class="r">${SUITS[s.favType].symbol} ${SUITS[s.favType].label} <span class="s">${s.types[s.favType]}×</span></span></div>` : ''}
-      <div class="row"><span class="main t">Ramsch verloren</span><span class="r">${s.ramschLost}× <span class="s">von ${s.ramschPlayed}</span></span></div>
-      <div class="row"><span class="main t">Spieltage verloren</span><span class="r">${dayLost[s.player] || 0}× <span class="s">von ${days.length}</span></span></div>
-      <div class="row"><span class="main t">Runden verloren</span><span class="r">${s.roundsLost}× <span class="s">von ${s.rounds}</span></span></div>
+      ${xy('Ramsch verloren', s.ramschLost, s.ramschPlayed)}
+      ${xy('Spieltage gewonnen', dayWon[s.player] || 0, dayPlayed[s.player] || 0)}
+      ${xy('Spieltage verloren', dayLost[s.player] || 0, dayPlayed[s.player] || 0)}
+      ${xy('Runden gewonnen', s.roundsWon, s.rounds)}
+      ${xy('Runden verloren', s.roundsLost, s.rounds)}
     </div>`;
-  // Spieltag verloren = höchster Betrag des Spieltags
-  const dayLost = {}; const days = spieltage();
-  for (const d of days) { const t = {}; for (const r of d.rounds) for (const [p, v] of Object.entries(r.payments || {})) t[p] = (t[p] || 0) + v;
-    const max = Math.max(...Object.values(t)); for (const p of Object.keys(t)) if (t[p] === max) dayLost[p] = (dayLost[p] || 0) + 1; }
+  // Spieltag gewonnen = niedrigster, verloren = höchster Betrag; wer den ganzen Tag fehlte (Durchschnitt), zählt nicht
+  const dayWon = {}; const dayLost = {}; const dayPlayed = {}; const days = spieltage();
+  for (const d of days) {
+    const t = {}; const here = new Set();
+    for (const r of d.rounds) {
+      for (const [p, v] of Object.entries(r.payments || {})) t[p] = (t[p] || 0) + v;
+      for (const p of Object.keys(r.payments || {})) if (p !== r.absent) here.add(p);
+    }
+    const vals = [...here].map((p) => t[p] || 0); if (!vals.length) continue;
+    const max = Math.max(...vals); const min = Math.min(...vals);
+    for (const p of here) { dayPlayed[p] = (dayPlayed[p] || 0) + 1; if (t[p] === max) dayLost[p] = (dayLost[p] || 0) + 1; if (t[p] === min) dayWon[p] = (dayWon[p] || 0) + 1; }
+  }
   return `<div class="navbar"></div><h1 class="large">Statistik</h1><p class="sub">${seasonLabel()} · Spiele in der App seit 16.12.2026${loading ? ' · lädt…' : ''}</p>
     ${list.map(card).join('')}`;
 }

@@ -325,7 +325,7 @@ export function schottDecision(voters, votes, affected) {
 /** Statistik über Runden (mit games). Je Spieler: mitgespielt, Alleinspiele, gewonnen, Spielwerte, Ramsch, Runden. */
 export function playerStats(roundsWithGames, players = PLAYERS) {
   const st = Object.fromEntries(players.map((p) => [p, { player: p, played: 0, declared: 0, won: 0, lost: 0, valueSum: 0, best: 0, bestGame: null,
-    types: {}, ramschPlayed: 0, ramschLost: 0, rounds: 0, roundsLost: 0, jungfrau: 0 }]));
+    types: {}, ramschPlayed: 0, ramschLost: 0, rounds: 0, roundsLost: 0, roundsWon: 0, jungfrau: 0 }]));
   for (const r of roundsWithGames) {
     if (r.status === 'aborted') continue;
     const c = computeRound(r, (r.games || []).filter((g) => !g.deleted));
@@ -339,6 +339,11 @@ export function playerStats(roundsWithGames, players = PLAYERS) {
         if (g.won && v > s.best) { s.best = v; s.bestGame = g; }
       }
       if (g.kind === 'ramsch' && g.loser && st[g.loser]) st[g.loser].ramschLost += 1;
+    }
+    if (r.status === 'finished') {
+      // Runde gewonnen = niedrigster Stand am Rundenende (Fehlender zählt nicht)
+      const act = activePlayers(r); const val = (p) => r.totals?.[p] ?? r.payments?.[p] ?? 0;
+      const min = Math.min(...act.map(val)); for (const p of act) if (st[p] && val(p) === min) st[p].roundsWon += 1;
     }
     if (r.status === 'finished') for (const p of activePlayers(r)) if (st[p]) {
       st[p].rounds += 1; if ((r.losers || []).includes(p)) st[p].roundsLost += 1; if ((r.jungfrauen || []).includes(p)) st[p].jungfrau += 1;
