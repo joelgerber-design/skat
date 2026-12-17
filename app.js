@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, heatLevel, lateCents,
-} from './logic.js?v=43';
-import { createStore, RoundActiveError } from './store.js?v=43';
-import { RULES, RULES_INTRO } from './rules.js?v=43';
-import { abortPasswordHash, kassePasswordHash } from './config.js?v=43';
-const APP_VERSION = 43; // mit ./bump.sh hochzählen
+} from './logic.js?v=44';
+import { createStore, RoundActiveError } from './store.js?v=44';
+import { RULES, RULES_INTRO } from './rules.js?v=44';
+import { abortPasswordHash, kassePasswordHash } from './config.js?v=44';
+const APP_VERSION = 44; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -344,7 +344,7 @@ function renderRanking() {
     <div class="section-h">&nbsp;</div>
     <div class="group">${rows}${unassigned ? `<div class="row"><span class="main t">Übernahme</span><span class="r">${euro(unassigned)}</span></div>` : ''}<div class="row"><span class="main t">Summe</span><span class="r"><b style="color:var(--tint)">${euro(sum)}</b></span></div></div>
     ${rounds ? `<div class="section-h">Runden</div><div class="group">${rounds}</div>` : ''}
-    <div class="group" style="margin-top:22px"><button class="row chev" data-action="kasse"><span class="main t">💶 Kasse</span><span class="r">offen ${euro(Object.values(kasseSummary()).reduce((x, k) => x + k.shotsOpen * SCHOTT_CENTS + k.lateOpen, 0))}</span></button></div>
+    <div class="group" style="margin-top:22px"><button class="row chev" data-action="kasse"><span class="main t">💶 Kasse</span><span class="r">offen ${euro(Object.values(kasseSummary()).reduce((x, k) => x + Math.max(0, k.open), 0))}</span></button></div>
     <div class="section-h">Season</div>
     <div class="group"><label class="row setting"><span class="t">Season endet am</span>
       <input class="field date" type="date" id="seasonEnd" value="${S.season?.endsAt && Date.now() < S.season.endsAt ? new Date(S.season.endsAt).toISOString().slice(0, 10) : ''}"></label></div>
@@ -471,38 +471,36 @@ function renderDetail() {
 
 let detailUnsub = [];
 // --- Kasse (Piede): Zahlungen, bezahlte Shots. Eintragen nur mit Kassen-Passwort.
-const KASSE_TYPES = { shot: 'Shot', late: 'Verspätung', spieltag: 'Spieltag', sonstiges: 'Sonstiges' };
 const kasseOk = () => localStorage.getItem('skat-kasse') === kassePasswordHash;
 function kasseEntries() {
   const start = seasonStart(S.season);
   return Object.entries(S.kasse || {}).map(([id, e]) => ({ id, ...e })).filter((e) => (e.ts || 0) >= start).sort((a, b) => b.ts - a.ts);
 }
 function kasseSummary() {
+  // Offen = Gesamtbetrag der Season (Spiele + Verlustspiele + Shots + Verspätungen) minus alles Bezahlte.
   const st = currentStandings(); const es = kasseEntries().filter((e) => !e.storno);
   return Object.fromEntries(PLAYERS.map((p) => {
-    const mine = es.filter((e) => e.player === p);
-    const shotsPaid = mine.filter((e) => e.type === 'shot').reduce((a, e) => a + (e.count || 0), 0);
-    const latePaid = mine.filter((e) => e.type === 'late').reduce((a, e) => a + (e.cents || 0), 0);
-    const paid = mine.reduce((a, e) => a + (e.type === 'shot' && e.how === 'bestellt' ? 0 : e.cents || 0), 0);
-    return [p, { shotsOpen: Math.max(0, st[p].schottCount - shotsPaid), shots: st[p].schottCount, shotsPaid, lateOpen: Math.max(0, st[p].lateCents - latePaid), paid }];
+    const s = st[p]; const total = s.points + s.lossCents + s.schottCents + s.lateCents;
+    const paid = es.filter((e) => e.player === p && !(e.type === 'shot' && e.how === 'bestellt')).reduce((a, e) => a + (e.cents || 0), 0);
+    return [p, { total, paid, open: total - paid }];
   }));
 }
 function renderKasse() {
   const sum = kasseSummary(); const es = kasseEntries(); const ok = kasseOk();
-  const total = Object.values(sum).reduce((a, s) => a + s.paid, 0);
+  const totalPaid = Object.values(sum).reduce((a, s) => a + s.paid, 0);
   const rows = PLAYERS.map((p) => { const s = sum[p]; return `<div class="row"><div class="main"><div class="t">${esc(p)}</div>
-      <div class="s">${s.shotsOpen ? `${s.shotsOpen} ${s.shotsOpen === 1 ? 'Shot' : 'Shots'} offen` : 'keine Shots offen'} · ${s.shotsPaid} von ${s.shots} bezahlt${s.lateOpen ? ` · Verspätung ${euro(s.lateOpen)} offen` : ''}</div></div>
-      <div class="r"><b style="color:${s.shotsOpen || s.lateOpen ? 'var(--red)' : 'var(--label)'}">${euro(s.shotsOpen * SCHOTT_CENTS + s.lateOpen)}</b></div></div>`; }).join('');
+      <div class="s">Gesamt ${euro(s.total)} · bezahlt ${euro(s.paid)}</div></div>
+      <div class="r"><b style="color:${s.open > 0 ? 'var(--red)' : 'var(--tint)'}">${euro(s.open)}</b></div></div>`; }).join('');
   const list = es.map((e) => `<div class="row${e.storno ? ' struck' : ''}"><div class="main">
-      <div class="t">${esc(e.player)} · ${KASSE_TYPES[e.type] || esc(e.type)}${e.type === 'shot' ? ` ×${e.count}${e.how === 'bestellt' ? ' (Shots bestellt)' : ''}` : ''}</div>
+      <div class="t">${esc(e.player)}</div>
       <div class="s">${fmtDate(e.ts)} ${fmtTime(e.ts)} · ${esc(e.by?.by || '?')}${e.note ? ` · ${esc(e.note)}` : ''}${e.storno ? ' · storniert' : ''}</div></div>
-      <div class="r">${e.type === 'shot' && e.how === 'bestellt' ? '–' : euro(e.cents || 0)}</div>
+      <div class="r">${euro(e.type === 'shot' && e.how === 'bestellt' ? 0 : e.cents || 0)}</div>
       ${ok && !e.storno ? `<button class="navbtn" style="color:var(--red);margin-left:10px" data-action="kasseStorno" data-arg="${esc(e.id)}">Storno</button>` : ''}</div>`).join('');
   return `<div class="navbar"><button class="navbtn" data-action="history">‹ Rangliste</button></div>
-    <h1 class="large">Kasse</h1><p class="sub">${seasonLabel()} · in der Kasse ${euro(total)}</p>
+    <h1 class="large">Kasse</h1><p class="sub">${seasonLabel()} · eingezahlt ${euro(totalPaid)}</p>
     <div class="section-h">Offen</div><div class="group">${rows}</div>
-    ${ok ? `<div class="group" style="margin-top:16px"><button class="row center" data-action="kassePay" data-arg="shot"><span class="t">🥃 Shot bezahlt</span></button>
-      <button class="row center" data-action="kassePay" data-arg="money"><span class="t">💶 Zahlung eintragen</span></button></div>`
+    <p class="section-f">Gesamt = Spiele + Verlustspiele + Shots + Verspätungen der Season.</p>
+    ${ok ? `<div class="group" style="margin-top:16px"><button class="row center" data-action="kassePay"><span class="t">💶 Zahlung eintragen</span></button></div>`
       : `<div class="group" style="margin-top:16px"><button class="row center" data-action="kasseUnlock"><span class="t">🔒 Kasse entsperren</span></button></div>
       <p class="section-f">Eintragen kann nur, wer das Kassen-Passwort kennt.</p>`}
     <div class="section-h">Zahlungen</div><div class="group">${list || '<div class="row"><span class="main s">Noch keine Zahlungen</span></div>'}</div>`;
@@ -520,31 +518,21 @@ function openKasseUnlock() {
     });
   });
 }
-function openKassePay(kind) {
+function openKassePay() {
   const sum = kasseSummary();
-  const f = { player: '', count: 1, how: 'kasse', type: 'spieltag', amount: '', note: '' };
-  f.onSeg = (k, v) => { f[k] = v; if (k === 'player' && kind === 'shot') f.count = Math.max(1, Math.min(f.count, sum[v].shotsOpen || 1)); if (k === 'player' && kind !== 'shot' && f.type === 'late' && sum[v].lateOpen) f.amount = String(sum[v].lateOpen / 100).replace('.', ','); };
+  const f = { player: '', amount: '' };
+  const cents = () => Math.round(Number(String(f.amount).replace(',', '.')) * 100) || 0;
+  f.onSeg = (k, v) => { f[k] = v; };
   const draw = () => {
-    const shot = kind === 'shot';
-    const cents = shot ? (f.how === 'bestellt' ? 0 : f.count * SCHOTT_CENTS) : Math.round(Number(String(f.amount).replace(',', '.')) * 100) || 0;
-    const valid = f.player && (shot ? f.count > 0 : cents > 0);
-    openSheet(`${nav(shot ? 'Shot bezahlt' : 'Zahlung', `<button class="navbtn bold" id="go" ${valid ? '' : 'disabled'}>Speichern</button>`)}
-      <div class="lbl">Wer?</div>${seg('player', PLAYERS.map((p) => [p, esc(p) + (shot && sum[p].shotsOpen ? ` (${sum[p].shotsOpen})` : '')]), f.player, 'big')}
-      ${shot ? `<div class="group" style="margin-top:16px"><div class="row"><span class="main t">Anzahl Shots</span>
-          <div class="stepper"><button data-cnt="-1">−</button><b>${f.count}</b><button data-cnt="1">+</button></div></div></div>
-        <div class="lbl">Wie?</div>${seg('how', [['kasse', `In die Kasse (${euro(f.count * SCHOTT_CENTS)})`], ['bestellt', 'Shots bestellt']], f.how)}`
-      : `<div class="lbl">Wofür?</div>${seg('type', [['spieltag', 'Spieltag'], ['late', 'Verspätung'], ['sonstiges', 'Sonstiges']], f.type)}
-        <div class="group" style="margin-top:16px"><label class="row"><span class="main t">Betrag in €</span><input class="field" id="amount" inputmode="decimal" placeholder="0,00" value="${esc(f.amount)}"></label>
-        <label class="row"><input class="field" style="text-align:left" id="note" placeholder="Notiz (optional)" value="${esc(f.note)}"></label></div>`}`, (root) => {
+    openSheet(`${nav('Zahlung', `<button class="navbtn bold" id="go" ${f.player && cents() > 0 ? '' : 'disabled'}>Speichern</button>`)}
+      <div class="lbl">Wer zahlt?</div>${seg('player', PLAYERS.map((p) => [p, esc(p)]), f.player, 'big')}
+      ${f.player ? `<p class="section-f">Offen: ${euro(sum[f.player].open)}</p>` : ''}
+      <div class="group" style="margin-top:16px"><label class="row"><span class="main t">Betrag</span><input class="field" id="amount" inputmode="decimal" placeholder="0,00 €" value="${esc(f.amount)}"></label></div>`, (root) => {
       bindCommon(root, f, draw);
-      root.querySelectorAll('[data-cnt]').forEach((b) => b.addEventListener('click', () => { f.count = Math.max(1, f.count + Number(b.dataset.cnt)); draw(); }));
-      $('#amount', root)?.addEventListener('input', (e) => { f.amount = e.target.value; const c = Math.round(Number(f.amount.replace(',', '.')) * 100) || 0; $('#go', root).disabled = !(f.player && c > 0); });
-      $('#note', root)?.addEventListener('input', (e) => { f.note = e.target.value; });
+      $('#amount', root).addEventListener('input', (e) => { f.amount = e.target.value; $('#go', root).disabled = !(f.player && cents() > 0); });
       $('#go', root).addEventListener('click', async () => {
-        const c = shot ? (f.how === 'bestellt' ? 0 : f.count * SCHOTT_CENTS) : Math.round(Number(String(f.amount).replace(',', '.')) * 100) || 0;
         const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-        await store.addKasse(id, shot ? { type: 'shot', player: f.player, count: f.count, how: f.how, cents: c, ts: Date.now(), by: who() }
-          : { type: f.type, player: f.player, cents: c, note: f.note.trim(), ts: Date.now(), by: who() });
+        await store.addKasse(id, { type: 'zahlung', player: f.player, cents: cents(), ts: Date.now(), by: who() });
         closeSheet(); toast('Gespeichert');
       });
     });
@@ -624,7 +612,7 @@ const actions = {
   },
   kasse: () => { S.page = 'kasse'; render(); scrollTo(0, 0); },
   kasseUnlock: () => openKasseUnlock(),
-  kassePay: (k) => openKassePay(k),
+  kassePay: () => openKassePay(),
   kasseStorno: async (id) => {
     const b = document.querySelector(`[data-action=kasseStorno][data-arg="${id}"]`);
     if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Sicher?'; return; }
