@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, heatLevel, displayText, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=56';
-import { createStore, RoundActiveError } from './store.js?v=56';
-import { RULES, RULES_INTRO } from './rules.js?v=56';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=56';
-const APP_VERSION = 56; // mit ./bump.sh hochzählen
+} from './logic.js?v=57';
+import { createStore, RoundActiveError } from './store.js?v=57';
+import { RULES, RULES_INTRO } from './rules.js?v=57';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=57';
+const APP_VERSION = 57; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -669,7 +669,7 @@ function renderStats() {
       <div class="row"><span class="main t">Gewinnt</span><span class="r">${s.won}× <span class="s">${s.declared ? pct(s.winRate) : '–'}</span></span></div>
       <div class="row"><span class="main t">Ø Spielwert <span class="s">inkl. Bock/Kontra</span></span><span class="r">${s.declared ? Math.round(s.avgValue) : '–'}</span></div>
       <div class="row"><span class="main t">Bestes Spiel</span><span class="r">${s.bestGame ? `${s.best} <span class="s">${esc(describe(s.bestGame))}</span>` : '–'}</span></div>
-      ${s.favType ? `<div class="row"><span class="main t">Lieblingsspiel</span><span class="r">${SUITS[s.favType].symbol} ${SUITS[s.favType].label} <span class="s">${s.types[s.favType]}×</span></span></div>` : ''}
+      ${s.favType ? `<div class="row"><span class="main t">Lieblingsspiel</span><span class="r">${SUITS[s.favType].symbol} ${SUITS[s.favType].label} <span class="s">${s.types[s.favType]}× von ${s.declared} (${pct(s.types[s.favType] / s.declared)})</span></span></div>` : ''}
       ${xy('Ramsch verloren', s.ramschLost, s.ramschPlayed)}
       ${xy('Spieltage gewonnen', dayWon[s.player] || 0, dayPlayed[s.player] || 0)}
       ${xy('Spieltage verloren', dayLost[s.player] || 0, dayPlayed[s.player] || 0)}
