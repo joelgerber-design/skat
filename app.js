@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, teamStats, heatLevel, displayText, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=80';
-import { createStore, RoundActiveError } from './store.js?v=80';
-import { RULES, RULES_INTRO } from './rules.js?v=80';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=80';
-const APP_VERSION = 80; // mit ./bump.sh hochzählen
+} from './logic.js?v=81';
+import { createStore, RoundActiveError } from './store.js?v=81';
+import { RULES, RULES_INTRO } from './rules.js?v=81';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=81';
+const APP_VERSION = 81; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -608,7 +608,7 @@ function renderKasse() {
       <div class="r">${e.type === 'stand' ? '= ' : '+'}${euro(e.cents || 0)}</div>
       ${ok && !e.storno ? `<button class="navbtn" style="color:var(--red);margin-left:10px" data-action="kasseStorno" data-arg="${esc(e.id)}">Storno</button>` : ''}</div>`).join('');
   return `<div class="navbar"></div>
-    <h1 class="large">Kasse</h1><p class="sub">${seasonLabel()} · eingezahlt ${euro(totalPaid)}</p>
+    <h1 class="large">Kasse</h1><p class="sub">${seasonLabel()}</p>
     <div class="group">
       <button class="row chev" data-action="kasseStand"><div class="main"><div class="t">Kassenstand</div>${(base || inflow) ? `<div class="s">${base ? `gesetzt ${fmtDate(base.ts)} ${new Date(base.ts).getFullYear()}${inflow ? ` + ${euro(inflow)} Einzahlungen` : ''}` : inflow ? 'aus Einzahlungen' : ''}</div>` : ''}</div><span class="r">${euro(stand?.cents || 0)}</span></button>
       <div class="row"><span class="main t">Offen <span class="s">ohne Shots</span></span><span class="r">${euro(totalOpen)}</span></div>
