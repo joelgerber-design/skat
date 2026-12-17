@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, heatLevel, lateCents,
-} from './logic.js?v=46';
-import { createStore, RoundActiveError } from './store.js?v=46';
-import { RULES, RULES_INTRO } from './rules.js?v=46';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=46';
-const APP_VERSION = 46; // mit ./bump.sh hochzählen
+} from './logic.js?v=47';
+import { createStore, RoundActiveError } from './store.js?v=47';
+import { RULES, RULES_INTRO } from './rules.js?v=47';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=47';
+const APP_VERSION = 47; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -431,16 +431,15 @@ function openSchottSheet() {
       openSheet(`${head}
         <div class="group" style="margin-top:16px"><label class="row"><span class="main t">Minuten</span><input class="field" id="minutes" type="number" inputmode="numeric" placeholder="0" value="${esc(f.minutes)}"></label>
         <div class="row"><span class="main t">Betrag</span><span class="r" id="lateAmt">${euro(lateCents(f.minutes))}</span></div></div>
-        <p class="section-f">Bis 5 Minuten 1 €, danach jede weitere Minute 1 € extra. Abstimmung wie bei Shots: ${esc(names(required))}. Die Mehrheit entscheidet, die Stimme des Betroffenen zählt nur 80 %.</p>`, (root) => {
+        <p class="section-f">Bis 5 Minuten 1 €, danach jede weitere Minute 1 € extra. Zählt sofort, ohne Abstimmung.</p>`, (root) => {
         bindCommon(root, f, draw);
         const mi = $('#minutes', root);
         mi.addEventListener('input', () => { f.minutes = mi.value; $('#lateAmt', root).textContent = euro(lateCents(f.minutes)); $('#go', root).disabled = !(f.player && Number(f.minutes) > 0); });
         $('#go', root).addEventListener('click', async () => {
           const minutes = Math.round(Number(f.minutes));
-          const votes = required.includes(me) ? { [me]: true } : {};
           await store.addSchott({ kind: 'late', player: f.player, minutes, cents: lateCents(minutes), reason: `Verspätung ${minutes} Min.`, createdAt: Date.now(), createdBy: who(),
-            roundId: S.round?.id || null, required, votes, confirmations: {}, status: schottDecision(required, votes, f.player) });
-          closeSheet(); toast('Verspätung eingetragen, wartet auf Bestätigung');
+            roundId: S.round?.id || null, required: [], votes: {}, confirmations: {}, status: 'confirmed' });
+          closeSheet(); toast('Verspätung eingetragen');
         });
       });
       return;
