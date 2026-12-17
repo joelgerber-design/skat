@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, heatLevel, lateCents,
-} from './logic.js?v=47';
-import { createStore, RoundActiveError } from './store.js?v=47';
-import { RULES, RULES_INTRO } from './rules.js?v=47';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=47';
-const APP_VERSION = 47; // mit ./bump.sh hochzählen
+} from './logic.js?v=48';
+import { createStore, RoundActiveError } from './store.js?v=48';
+import { RULES, RULES_INTRO } from './rules.js?v=48';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=48';
+const APP_VERSION = 48; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -296,7 +296,8 @@ function waLink(r) {
 }
 
 function seasonLabel() {
-  const st = seasonStart(S.season); const end = S.season?.endsAt;
+  // since = echter Season-Beginn (Übernahme vom Papier); startedAt = ab wann die App zählt.
+  const st = seasonHasOpening(S.season) && S.season?.since ? S.season.since : seasonStart(S.season); const end = S.season?.endsAt;
   const from = st ? `seit ${new Date(st).toLocaleDateString('de-DE')}` : 'läuft';
   const to = end && Date.now() < end ? ` · endet ${new Date(end).toLocaleDateString('de-DE')}` : '';
   return `Season ${from}${to}`;
