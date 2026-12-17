@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, heatLevel, lateCents,
-} from './logic.js?v=45';
-import { createStore, RoundActiveError } from './store.js?v=45';
-import { RULES, RULES_INTRO } from './rules.js?v=45';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=45';
-const APP_VERSION = 45; // mit ./bump.sh hochzählen
+} from './logic.js?v=46';
+import { createStore, RoundActiveError } from './store.js?v=46';
+import { RULES, RULES_INTRO } from './rules.js?v=46';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=46';
+const APP_VERSION = 46; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -345,7 +345,10 @@ function renderRanking() {
     <div class="group">${rows}${unassigned ? `<div class="row"><span class="main t">Übernahme</span><span class="r">${euro(unassigned)}</span></div>` : ''}<div class="row"><span class="main t">Summe</span><span class="r"><b style="color:var(--tint)">${euro(sum)}</b></span></div></div>
     ${rounds ? `<div class="section-h">Runden</div><div class="group">${rounds}</div>` : ''}
     ${mode === 'schott' ? `<div class="group" style="margin-top:22px"><button class="row center" data-action="shotPay"><span class="t">🥃 Shot bezahlt</span></button></div>
-      <p class="section-f">Nur mit Shot-Passwort.</p>` : ''}
+      <p class="section-f">Eintragen nur mit Shot-Passwort.</p>
+      <div class="section-h">Bezahlte Shots</div><div class="group">${kasseEntries().filter((e) => e.type === 'shot').map((e) => `<div class="row${e.storno ? ' struck' : ''}"><div class="main">
+        <div class="t">${esc(e.player)} · ${e.count} ${e.count === 1 ? 'Shot' : 'Shots'}</div><div class="s">${fmtDate(e.ts)} ${fmtTime(e.ts)} · eingetragen von ${esc(e.by?.by || '?')}${e.storno ? ' · storniert' : ''}</div></div>
+        <div class="r">${euro(e.cents || 0)}</div></div>`).join('') || '<div class="row"><span class="main s">Noch keine</span></div>'}</div>` : ''}
     ${mode === 'schott' ? '' : `<div class="group" style="margin-top:22px"><button class="row chev" data-action="kasse"><span class="main t">💶 Kasse</span><span class="r">offen ${euro(Object.values(kasseSummary()).reduce((x, k) => x + Math.max(0, k.open), 0))}</span></button></div>`}
     <div class="section-h">Season</div>
     <div class="group"><label class="row setting"><span class="t">Season endet am</span>
