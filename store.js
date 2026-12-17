@@ -1,7 +1,7 @@
-import { schottVotes, schottDecision } from './logic.js?v=41';
+import { schottVotes, schottDecision } from './logic.js?v=42';
 // Datenspeicher: Firebase Firestore (geteilt, live) oder localStorage (Demo ohne Konfiguration).
 // Beide liefern dieselbe Schnittstelle.
-import { firebaseConfig } from './config.js?v=41';
+import { firebaseConfig } from './config.js?v=42';
 
 const FB = 'https://www.gstatic.com/firebasejs/13.5.0/';
 
@@ -111,14 +111,16 @@ async function createFirebaseStore() {
     },
     onSeason(cb) { return fs.onSnapshot(fs.doc(db, 'meta', 'season'), (s) => cb(s.exists() ? s.data() : null)); },
     async setSeason(data) { await fs.setDoc(fs.doc(db, 'meta', 'season'), data); },
+    onKasse(cb) { return fs.onSnapshot(fs.doc(db, 'meta', 'kasse'), (s) => cb(s.exists() ? s.data().entries || {} : {})); },
+    async addKasse(id, entry) { await fs.setDoc(fs.doc(db, 'meta', 'kasse'), { entries: { [id]: entry } }, { merge: true }); },
   };
 }
 
-/** Stimme für einen Shot: Mehrheit der Anwesenden, bei Gleichstand entscheidet Joël. */
+/** Stimme für einen Shot: gewichtete Mehrheit der Anwesenden (Betroffener 80 %). */
 export function schottVote(d, name, yes) {
   if (d.status !== 'pending' || !d.required.includes(name)) return {};
   const votes = { ...schottVotes(d), [name]: yes };
-  const status = schottDecision(d.required, votes);
+  const status = schottDecision(d.required, votes, d.player);
   return status === 'pending' ? { votes } : { votes, status, decidedAt: Date.now() };
 }
 
@@ -175,5 +177,7 @@ function createLocalStore() {
     async voteSchott(id, name, yes) { const db = load(); Object.assign(db.schott[id], schottVote(db.schott[id], name, yes)); save(db); },
     onSeason: (cb) => sub((db) => cb(db.season || null)),
     async setSeason(data) { const db = load(); db.season = data; save(db); },
+    onKasse: (cb) => sub((db) => cb(db.kasse || {})),
+    async addKasse(id, entry) { const db = load(); db.kasse ||= {}; db.kasse[id] = { ...(db.kasse[id] || {}), ...entry }; save(db); },
   };
 }

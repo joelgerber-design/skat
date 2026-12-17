@@ -238,3 +238,4 @@ ul.rules { margin: 0; padding-left: 18px; }
 ul.rules ul { padding-left: 18px; margin: 4px 0; }
 ul.rules li { font-size: 15px; line-height: 1.4; margin: 5px 0; }
 mark { background: rgba(255,204,0,.45); color: inherit; border-radius: 3px; padding: 0 1px; }
+.row.struck .t { text-decoration: line-through; color: var(--label2); }

@@ -88,7 +88,7 @@ export function computeRound(round, games) {
     if (over) break;
     const dealer = active[dealerIdx % n];
     const playing = n === 4 ? active.filter((p) => p !== dealer) : [...active];
-    const mode = queue[0]?.mode || 'normal';
+    const mode = round.ramschOnly ? 'ramsch' : queue[0]?.mode || 'normal';
     const deltas = {};
     let value = 0;
     let mult = 1;
@@ -150,8 +150,8 @@ export function computeRound(round, games) {
       dealer: nextDealer,
       playing: nextPlaying,
       roles,
-      mode: queue[0]?.mode || 'normal',
-      remaining: queue[0]?.remaining || 0,
+      mode: round.ramschOnly ? 'ramsch' : queue[0]?.mode || 'normal',
+      remaining: round.ramschOnly ? 0 : queue[0]?.remaining || 0,
       queued: queue.map((q) => ({ ...q })),
     },
   };
@@ -206,6 +206,8 @@ export function describe(game) {
 }
 
 export const LOSS_GAME_CENTS = 50;   // Verlustspiel
+/** Verspätung: je angefangene 5 Minuten 1 €. */
+export const lateCents = (min) => Math.ceil(Math.max(0, Number(min) || 0) / 5) * 100;
 export const SCHOTT_CENTS = 1200;    // Shot (Strafe für Fehler)
 
 /** Verlorene eigene Spiele je Spieler (nur Alleinspieler, kein Ramsch/Eingepasst). */
@@ -234,7 +236,7 @@ export function standings({ rounds, schott, season, liveLoss = {}, players = PLA
   const o = seasonHasOpening(season, now) ? (season?.opening || {}) : {};
   const st = Object.fromEntries(players.map((p) => [p, {
     player: p, points: o[p]?.points || 0, rounds: 0, lost: 0,
-    lossCount: o[p]?.lossCount || 0, schottCount: o[p]?.schott || 0,
+    lossCount: o[p]?.lossCount || 0, schottCount: o[p]?.schott || 0, lateCount: 0, lateCents: 0,
   }]));
   for (const r of rounds) {
     if (r.startedAt < start) continue;
@@ -245,7 +247,10 @@ export function standings({ rounds, schott, season, liveLoss = {}, players = PLA
     if (r.status !== 'active') for (const [p, n] of Object.entries(r.lossGames || {})) if (st[p]) st[p].lossCount += n;
   }
   for (const [p, n] of Object.entries(liveLoss)) if (st[p]) st[p].lossCount += n;
-  for (const s of schott) if (s.status === 'confirmed' && s.createdAt >= start && st[s.player]) st[s.player].schottCount += 1;
+  for (const s of schott) if (s.status === 'confirmed' && s.createdAt >= start && st[s.player]) {
+    if (s.kind === 'late') { st[s.player].lateCount += 1; st[s.player].lateCents += s.cents || lateCents(s.minutes); }
+    else st[s.player].schottCount += 1;
+  }
   for (const s of Object.values(st)) {
     s.lossCents = s.lossCount * LOSS_GAME_CENTS;
     s.schottCents = s.schottCount * SCHOTT_CENTS;
@@ -301,22 +306,22 @@ export function blockReport({ round, rounds, schott = [], season, now = Date.now
   ].join('\n');
 }
 
-/** Shot-Abstimmung: alle Anwesenden stimmen ab (auch der Betroffene), Mehrheit entscheidet, bei Gleichstand Joël. */
-export const SCHOTT_TIEBREAK = 'Joël';
+/** Shot-Abstimmung: alle Anwesenden stimmen ab. Der Betroffene hat nur 80 % Stimmgewicht, bei 2:2 zahlt er also. */
+export const AFFECTED_WEIGHT = 0.8;
 export function schottVotes(d) {
   const v = { ...(d.votes || {}) };
   for (const p of Object.keys(d.confirmations || {})) if (!(p in v)) v[p] = true; // ältere Einträge
   return v;
 }
-export function schottDecision(voters, votes) {
-  const n = voters.length; if (!n) return 'confirmed';
-  const yes = voters.filter((p) => votes[p] === true).length;
-  const no = voters.filter((p) => votes[p] === false).length;
-  if (yes * 2 > n) return 'confirmed';
-  if (no * 2 > n) return 'rejected';
-  const tb = voters.includes(SCHOTT_TIEBREAK) ? votes[SCHOTT_TIEBREAK] : undefined;
-  if (n % 2 === 0 && tb !== undefined && (tb ? yes : no) * 2 === n) return tb ? 'confirmed' : 'rejected';
-  if (yes + no === n) return 'rejected'; // Gleichstand ohne Joël: kein Shot
+export function schottDecision(voters, votes, affected) {
+  if (!voters.length) return 'confirmed';
+  const w = (p) => (p === affected ? AFFECTED_WEIGHT : 1);
+  const total = voters.reduce((a, p) => a + w(p), 0);
+  const yes = voters.filter((p) => votes[p] === true).reduce((a, p) => a + w(p), 0);
+  const no = voters.filter((p) => votes[p] === false).reduce((a, p) => a + w(p), 0);
+  if (yes * 2 > total + 1e-9) return 'confirmed';
+  if (no * 2 > total + 1e-9) return 'rejected';
+  if (voters.every((p) => p in votes)) return 'rejected'; // echter Gleichstand (Betroffener nicht dabei): kein Shot
   return 'pending';
 }
 

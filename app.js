@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
-  lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, SCHOTT_TIEBREAK, playerStats, heatLevel,
-} from './logic.js?v=41';
-import { createStore, RoundActiveError } from './store.js?v=41';
-import { RULES, RULES_INTRO } from './rules.js?v=41';
-import { abortPasswordHash } from './config.js?v=41';
-const APP_VERSION = 41; // mit ./bump.sh hochzählen
+  lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, heatLevel, lateCents,
+} from './logic.js?v=42';
+import { createStore, RoundActiveError } from './store.js?v=42';
+import { RULES, RULES_INTRO } from './rules.js?v=42';
+import { abortPasswordHash, kassePasswordHash } from './config.js?v=42';
+const APP_VERSION = 42; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -48,7 +48,7 @@ function rolePills(R, p, short = false) {
 
 // ------------------------------------------------------------------ Zustand
 const S = { page: 'runde', state: null, round: null, games: [], rounds: [], log: [], calc: null, detail: null, unsub: [],
-  schott: [], season: null, evening: null, rank: 'gesamt', incLoss: false, incSchott: false, incLegacy: false, player: null };
+  schott: [], season: null, evening: null, rank: 'gesamt', incLoss: false, incSchott: false, incLegacy: false, incLate: false, player: null, kasse: {} };
 let store;
 const liveGames = (games) => games.filter((g) => !g.deleted);
 
@@ -117,6 +117,7 @@ async function main() {
   });
   store.onSchott((x) => { allSchott = x; applyReset(); render(); });
   store.onSeason((x) => { S.season = x; render(); });
+  store.onKasse((x) => { S.kasse = x || {}; render(); });
   document.querySelectorAll('.tabbar button').forEach((b) => b.addEventListener('click', () => {
     detailUnsub.forEach((u) => u()); S.page = b.dataset.tab; render(); scrollTo(0, 0);
   }));
@@ -147,11 +148,12 @@ function render() {
   if (!store) return;
   const v = $('#view'); const dock = $('#dock');
   let html = ''; let dockHtml = '';
-  const tab = ['rangliste', 'detail', 'player'].includes(S.page) ? 'rangliste' : ['statistik', 'regeln'].includes(S.page) ? S.page : 'runde';
+  const tab = ['rangliste', 'detail', 'player', 'kasse'].includes(S.page) ? 'rangliste' : ['statistik', 'regeln'].includes(S.page) ? S.page : 'runde';
   document.querySelectorAll('.tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
   if (S.page === 'rangliste') html = renderRanking();
   else if (S.page === 'statistik') html = renderStats();
   else if (S.page === 'regeln') html = renderRules();
+  else if (S.page === 'kasse') html = renderKasse();
   else if (S.page === 'detail') html = renderDetail();
   else if (S.page === 'player') html = renderPlayer();
   else {
@@ -185,7 +187,7 @@ function renderActive() {
   }).join('');
   const absent = r.absent ? `<div class="row score out"><div class="main"><div class="t">${esc(r.absent)}</div><div class="s">fehlt</div></div></div>` : '';
   const phase = c.next.mode !== 'normal'
-    ? `<span class="capsule ${c.next.mode}">${c.next.mode === 'bock' ? 'Bock' : 'Ramsch'} · noch ${c.next.remaining}</span>` : '';
+    ? `<span class="capsule ${c.next.mode}">${r.ramschOnly ? 'Ramsch-Runde' : `${c.next.mode === 'bock' ? 'Bock' : 'Ramsch'} · noch ${c.next.remaining}`}</span>` : '';
   return `
     <div class="head">
       <h1 class="large">Runde${r.roundNo ? ` ${r.roundNo}` : ''}</h1>
@@ -307,7 +309,7 @@ function amountFor(s, mode) {
   if (mode === 'spiele') return s.points;
   if (mode === 'verlust') return s.lossCents;
   if (mode === 'schott') return s.schottCents;
-  return s.points + (S.incLoss ? s.lossCents : 0) + (S.incSchott ? s.schottCents : 0) + (S.incLegacy ? legacyOf(s.player) : 0);
+  return s.points + (S.incLoss ? s.lossCents : 0) + (S.incSchott ? s.schottCents : 0) + (S.incLegacy ? legacyOf(s.player) : 0) + (S.incLate ? s.lateCents : 0);
 }
 function legacy() { return seasonHasOpening(S.season) ? (S.season?.legacy || {}) : {}; }
 function legacyOf(p) { return legacy()[p] || 0; }
@@ -317,7 +319,7 @@ function renderRanking() {
   const detail = (s) => mode === 'verlust' ? `${s.lossCount} ${s.lossCount === 1 ? 'Spiel' : 'Spiele'} verloren`
     : mode === 'schott' ? `${s.schottCount} ${s.schottCount === 1 ? 'Shot' : 'Shots'}`
     : mode === 'spiele' ? ''
-    : [S.incLoss && `${s.lossCount} Verlust`, S.incSchott && `${s.schottCount} Shots`, S.incLegacy && legacyOf(s.player) && `Altlasten ${euro(legacyOf(s.player))}`].filter(Boolean).join(' · ');
+    : [S.incLoss && `${s.lossCount} Verlust`, S.incSchott && `${s.schottCount} Shots`, S.incLegacy && legacyOf(s.player) && `Altlasten ${euro(legacyOf(s.player))}`, S.incLate && s.lateCents && `Verspätung ${euro(s.lateCents)}`].filter(Boolean).join(' · ');
   const rows = list.map((s, i) => `<button class="row chev" data-action="player" data-arg="${esc(s.player)}">
       <span class="rank">${i + 1}</span>
       <div class="main"><div class="t">${esc(s.player)}</div>${detail(s) ? `<div class="s">${detail(s)}</div>` : ''}</div>
@@ -327,6 +329,7 @@ function renderRanking() {
   const toggles = mode === 'gesamt' ? `<div class="group" style="margin-top:12px">
       <label class="row"><span class="main t">Verlustspiele einrechnen</span><span class="switch"><input type="checkbox" data-inc="incLoss" ${S.incLoss ? 'checked' : ''}><i></i></span></label>
       <label class="row"><span class="main t">Shots einrechnen</span><span class="switch"><input type="checkbox" data-inc="incSchott" ${S.incSchott ? 'checked' : ''}><i></i></span></label>
+      <label class="row"><span class="main t">Verspätungen einrechnen</span><span class="switch"><input type="checkbox" data-inc="incLate" ${S.incLate ? 'checked' : ''}><i></i></span></label>
       ${Object.keys(legacy()).length ? `<label class="row"><span class="main t">Altlasten einrechnen</span><span class="switch"><input type="checkbox" data-inc="incLegacy" ${S.incLegacy ? 'checked' : ''}><i></i></span></label>` : ''}
     </div>` : '';
   const rounds = S.rounds.filter((r) => r.status !== 'active' && r.startedAt >= seasonStart(S.season)).map((r) => `
@@ -341,6 +344,7 @@ function renderRanking() {
     <div class="section-h">&nbsp;</div>
     <div class="group">${rows}${unassigned ? `<div class="row"><span class="main t">Übernahme</span><span class="r">${euro(unassigned)}</span></div>` : ''}<div class="row"><span class="main t">Summe</span><span class="r"><b style="color:var(--tint)">${euro(sum)}</b></span></div></div>
     ${rounds ? `<div class="section-h">Runden</div><div class="group">${rounds}</div>` : ''}
+    <div class="group" style="margin-top:22px"><button class="row chev" data-action="kasse"><span class="main t">💶 Kasse</span><span class="r">offen ${euro(Object.values(kasseSummary()).reduce((x, k) => x + k.shotsOpen * SCHOTT_CENTS + k.lateOpen, 0))}</span></button></div>
     <div class="section-h">Season</div>
     <div class="group"><label class="row setting"><span class="t">Season endet am</span>
       <input class="field date" type="date" id="seasonEnd" value="${S.season?.endsAt && Date.now() < S.season.endsAt ? new Date(S.season.endsAt).toISOString().slice(0, 10) : ''}"></label></div>
@@ -360,8 +364,8 @@ function renderPlayer() {
     </div><div class="r"><b style="color:${lost ? 'var(--red)' : 'var(--label)'}">${euro(r.payments?.[p] || 0)}</b></div></button>`;
   }).join('');
   const sch = S.schott.filter((x) => x.player === p && x.createdAt >= start && x.status !== 'rejected').map((x) => `<div class="row"><div class="main">
-      <div class="t">${esc(x.reason || 'Shot')}</div><div class="s">${fmtDate(x.createdAt)} · ${x.status === 'confirmed' ? 'bestätigt' : 'wartet auf Bestätigung'}</div></div>
-      <div class="r">${euro(SCHOTT_CENTS)}</div></div>`).join('');
+      <div class="t">${x.kind === 'late' ? `Verspätung ${x.minutes} Min.` : esc(x.reason || 'Shot')}</div><div class="s">${fmtDate(x.createdAt)} · ${x.status === 'confirmed' ? 'bestätigt' : 'wartet auf Bestätigung'}</div></div>
+      <div class="r">${euro(x.kind === 'late' ? x.cents || 0 : SCHOTT_CENTS)}</div></div>`).join('');
   const op = S.season?.opening?.[p];
   return `<div class="navbar"><button class="navbtn" data-action="history">‹ Rangliste</button></div>
     <h1 class="large">${esc(p)}</h1><p class="sub">${seasonLabel()}</p>
@@ -369,12 +373,13 @@ function renderPlayer() {
       <div class="row"><span class="main t">Spiele</span><span class="r">${euro(s.points)}</span></div>
       <div class="row"><span class="main t">Verlustspiele</span><span class="r">${s.lossCount} · ${euro(s.lossCents)}</span></div>
       <div class="row"><span class="main t">Shots</span><span class="r">${s.schottCount} · ${euro(s.schottCents)}</span></div>
-      <div class="row"><span class="main t"><b>Gesamt</b></span><span class="r"><b style="color:var(--label)">${euro(s.points + s.lossCents + s.schottCents)}</b></span></div>
+      ${s.lateCount ? `<div class="row"><span class="main t">Verspätungen</span><span class="r">${s.lateCount} · ${euro(s.lateCents)}</span></div>` : ''}
+      <div class="row"><span class="main t"><b>Gesamt</b></span><span class="r"><b style="color:var(--label)">${euro(s.points + s.lossCents + s.schottCents + s.lateCents)}</b></span></div>
     </div>
     ${op ? `<p class="section-f">Enthält Startstand der Season: ${euro(op.points || 0)}, ${op.lossCount || 0} Verlustspiele, ${op.schott || 0} Shots.</p>` : ''}
     <div class="section-h">Spielverlauf</div>
     <div class="group">${rows || '<div class="row"><span class="main s">Noch keine Runde in dieser Season</span></div>'}</div>
-    ${sch ? `<div class="section-h">Shots</div><div class="group">${sch}</div>` : ''}`;
+    ${sch ? `<div class="section-h">Shots & Verspätungen</div><div class="group">${sch}</div>` : ''}`;
 }
 
 /** Anwesende: laufende Runde, sonst letzte Runde des offenen Abends, sonst alle vier. */
@@ -395,8 +400,8 @@ function renderPendingSchott() {
     const mine = open.includes(me);
     const yes = x.required.filter((p) => v[p] === true).length; const no = x.required.filter((p) => v[p] === false).length;
     return `<div class="group alert" style="margin-top:${i ? 8 : 40}px"><div class="row"><div class="main">
-        <div class="t"><b>Shot für ${esc(x.player)}</b></div>
-        <div class="s">${esc(x.reason || 'ohne Grund')} · von ${esc(x.createdBy?.by || '?')}</div>
+        <div class="t"><b>${x.kind === 'late' ? 'Verspätung' : 'Shot'} für ${esc(x.player)}</b></div>
+        <div class="s">${x.kind === 'late' ? `${x.minutes} Min. · ${euro(x.cents || 0)}` : esc(x.reason || 'ohne Grund')} · von ${esc(x.createdBy?.by || '?')}</div>
         <div class="s">${yes} dafür · ${no} dagegen · ${mine ? 'Deine Stimme fehlt' : `wartet auf ${esc(names(open))}`}</div>
       </div></div>
       ${mine ? `<div class="row vote"><button class="navbtn" style="color:var(--red)" data-action="vote" data-arg="${esc(x.id)}|0">Dagegen</button>
@@ -408,22 +413,44 @@ function renderPendingSchott() {
 function openSchottSheet() {
   const me = identity().name;
   if (!PLAYERS.includes(me)) { toast('Wähle zuerst unter „Ich bin“ deinen Namen'); return; }
-  const f = { player: '', reason: '' };
+  const f = { player: '', reason: '', kind: 'shot', minutes: '' };
   f.onSeg = (k, v) => { f[k] = v; };
   const draw = () => {
     const required = presentPlayers();
-    openSheet(`${nav('Shot', `<button class="navbtn bold" id="go" ${f.player ? '' : 'disabled'}>Eintragen</button>`)}
-      <div class="lbl">Für wen?</div>${seg('player', PLAYERS.map((p) => [p, esc(p)]), f.player, 'big')}
+    const late = f.kind === 'late';
+    const ok = f.player && (!late || Number(f.minutes) > 0);
+    const head = `${nav(late ? 'Verspätung' : 'Shot', `<button class="navbtn bold" id="go" ${ok ? '' : 'disabled'}>Eintragen</button>`)}
+      ${seg('kind', [['shot', '🥃 Shot'], ['late', '⏰ Verspätung']], f.kind)}
+      <div class="lbl">${late ? 'Wer kam zu spät?' : 'Für wen?'}</div>${seg('player', PLAYERS.map((p) => [p, esc(p)]), f.player, 'big')}`;
+    if (late) {
+      openSheet(`${head}
+        <div class="group" style="margin-top:16px"><label class="row"><span class="main t">Minuten</span><input class="field" id="minutes" type="number" inputmode="numeric" placeholder="0" value="${esc(f.minutes)}"></label>
+        <div class="row"><span class="main t">Betrag</span><span class="r" id="lateAmt">${euro(lateCents(f.minutes))}</span></div></div>
+        <p class="section-f">Je angefangene 5 Minuten 1 €. Abstimmung wie bei Shots: ${esc(names(required))}. Die Mehrheit entscheidet, die Stimme des Betroffenen zählt nur 80 %.</p>`, (root) => {
+        bindCommon(root, f, draw);
+        const mi = $('#minutes', root);
+        mi.addEventListener('input', () => { f.minutes = mi.value; $('#lateAmt', root).textContent = euro(lateCents(f.minutes)); $('#go', root).disabled = !(f.player && Number(f.minutes) > 0); });
+        $('#go', root).addEventListener('click', async () => {
+          const minutes = Math.round(Number(f.minutes));
+          const votes = required.includes(me) ? { [me]: true } : {};
+          await store.addSchott({ kind: 'late', player: f.player, minutes, cents: lateCents(minutes), reason: `Verspätung ${minutes} Min.`, createdAt: Date.now(), createdBy: who(),
+            roundId: S.round?.id || null, required, votes, confirmations: {}, status: schottDecision(required, votes, f.player) });
+          closeSheet(); toast('Verspätung eingetragen, wartet auf Bestätigung');
+        });
+      });
+      return;
+    }
+    openSheet(`${head}
       <div class="lbl">Grund</div>
       ${seg('reason', [['Karte auf dem Boden', 'Karte am Boden'], ['Verworfen', 'Verworfen'], ['Vergeben', 'Vergeben']], f.reason)}
       <div class="group" style="margin-top:8px"><label class="row"><input class="field" style="text-align:left" id="reason" placeholder="oder anderer Grund" value="${['Karte auf dem Boden', 'Verworfen', 'Vergeben'].includes(f.reason) ? '' : esc(f.reason)}"></label></div>
-      <p class="section-f">Abstimmen dürfen alle Anwesenden (${esc(names(required))}). Die Mehrheit entscheidet, bei Gleichstand zählt ${SCHOTT_TIEBREAK}s Stimme. Deine Stimme zählt automatisch als „dafür“. Ein Shot kostet ${euro(SCHOTT_CENTS)}.</p>`, (root) => {
+      <p class="section-f">Abstimmen dürfen alle Anwesenden (${esc(names(required))}). Die Mehrheit entscheidet, die Stimme des Betroffenen zählt nur 80 %. Bei 2:2 zahlt er also. Deine Stimme zählt automatisch als „dafür“. Ein Shot kostet ${euro(SCHOTT_CENTS)}.</p>`, (root) => {
       bindCommon(root, f, draw);
       $('#reason', root).addEventListener('input', (e) => { f.reason = e.target.value; root.querySelectorAll('[data-seg=reason] button').forEach((b) => b.classList.remove('on')); });
       $('#go', root).addEventListener('click', async () => {
         f.reason = (f.reason || '').trim();
         const votes = required.includes(me) ? { [me]: true } : {};
-        const status = schottDecision(required, votes);
+        const status = schottDecision(required, votes, f.player);
         await store.addSchott({ player: f.player, reason: f.reason, createdAt: Date.now(), createdBy: who(), roundId: S.round?.id || null,
           required, votes, confirmations: {}, status });
         closeSheet(); toast('Shot eingetragen, wartet auf Bestätigung');
@@ -443,6 +470,87 @@ function renderDetail() {
 }
 
 let detailUnsub = [];
+// --- Kasse (Piede): Zahlungen, bezahlte Shots. Eintragen nur mit Kassen-Passwort.
+const KASSE_TYPES = { shot: 'Shot', late: 'Verspätung', spieltag: 'Spieltag', sonstiges: 'Sonstiges' };
+const kasseOk = () => localStorage.getItem('skat-kasse') === kassePasswordHash;
+function kasseEntries() {
+  const start = seasonStart(S.season);
+  return Object.entries(S.kasse || {}).map(([id, e]) => ({ id, ...e })).filter((e) => (e.ts || 0) >= start).sort((a, b) => b.ts - a.ts);
+}
+function kasseSummary() {
+  const st = currentStandings(); const es = kasseEntries().filter((e) => !e.storno);
+  return Object.fromEntries(PLAYERS.map((p) => {
+    const mine = es.filter((e) => e.player === p);
+    const shotsPaid = mine.filter((e) => e.type === 'shot').reduce((a, e) => a + (e.count || 0), 0);
+    const latePaid = mine.filter((e) => e.type === 'late').reduce((a, e) => a + (e.cents || 0), 0);
+    const paid = mine.reduce((a, e) => a + (e.type === 'shot' && e.how === 'bestellt' ? 0 : e.cents || 0), 0);
+    return [p, { shotsOpen: Math.max(0, st[p].schottCount - shotsPaid), shots: st[p].schottCount, shotsPaid, lateOpen: Math.max(0, st[p].lateCents - latePaid), paid }];
+  }));
+}
+function renderKasse() {
+  const sum = kasseSummary(); const es = kasseEntries(); const ok = kasseOk();
+  const total = Object.values(sum).reduce((a, s) => a + s.paid, 0);
+  const rows = PLAYERS.map((p) => { const s = sum[p]; return `<div class="row"><div class="main"><div class="t">${esc(p)}</div>
+      <div class="s">${s.shotsOpen ? `${s.shotsOpen} ${s.shotsOpen === 1 ? 'Shot' : 'Shots'} offen` : 'keine Shots offen'} · ${s.shotsPaid} von ${s.shots} bezahlt${s.lateOpen ? ` · Verspätung ${euro(s.lateOpen)} offen` : ''}</div></div>
+      <div class="r"><b style="color:${s.shotsOpen || s.lateOpen ? 'var(--red)' : 'var(--label)'}">${euro(s.shotsOpen * SCHOTT_CENTS + s.lateOpen)}</b></div></div>`; }).join('');
+  const list = es.map((e) => `<div class="row${e.storno ? ' struck' : ''}"><div class="main">
+      <div class="t">${esc(e.player)} · ${KASSE_TYPES[e.type] || esc(e.type)}${e.type === 'shot' ? ` ×${e.count}${e.how === 'bestellt' ? ' (Shots bestellt)' : ''}` : ''}</div>
+      <div class="s">${fmtDate(e.ts)} ${fmtTime(e.ts)} · ${esc(e.by?.by || '?')}${e.note ? ` · ${esc(e.note)}` : ''}${e.storno ? ' · storniert' : ''}</div></div>
+      <div class="r">${e.type === 'shot' && e.how === 'bestellt' ? '–' : euro(e.cents || 0)}</div>
+      ${ok && !e.storno ? `<button class="navbtn" style="color:var(--red);margin-left:10px" data-action="kasseStorno" data-arg="${esc(e.id)}">Storno</button>` : ''}</div>`).join('');
+  return `<div class="navbar"><button class="navbtn" data-action="history">‹ Rangliste</button></div>
+    <h1 class="large">Kasse</h1><p class="sub">${seasonLabel()} · in der Kasse ${euro(total)}</p>
+    <div class="section-h">Offen</div><div class="group">${rows}</div>
+    ${ok ? `<div class="group" style="margin-top:16px"><button class="row center" data-action="kassePay" data-arg="shot"><span class="t">🥃 Shot bezahlt</span></button>
+      <button class="row center" data-action="kassePay" data-arg="money"><span class="t">💶 Zahlung eintragen</span></button></div>`
+      : `<div class="group" style="margin-top:16px"><button class="row center" data-action="kasseUnlock"><span class="t">🔒 Kasse entsperren</span></button></div>
+      <p class="section-f">Eintragen kann nur, wer das Kassen-Passwort kennt.</p>`}
+    <div class="section-h">Zahlungen</div><div class="group">${list || '<div class="row"><span class="main s">Noch keine Zahlungen</span></div>'}</div>`;
+}
+function openKasseUnlock() {
+  openSheet(`${nav('Kasse entsperren')}
+    <div class="group"><label class="row"><input class="field" style="text-align:left" type="password" id="pw" placeholder="Kassen-Passwort" autocomplete="off"></label></div>
+    <p class="section-f">Das Handy bleibt danach entsperrt.</p>
+    <button class="btn" id="go" style="margin-top:22px">Entsperren</button>`, (root) => {
+    root.querySelector('[data-close]').addEventListener('click', closeSheet);
+    $('#go', root).addEventListener('click', async () => {
+      const h = await sha256($('#pw', root).value.trim());
+      if (h !== kassePasswordHash) { toast('Falsches Passwort'); return; }
+      localStorage.setItem('skat-kasse', h); closeSheet(); render(); toast('Kasse entsperrt');
+    });
+  });
+}
+function openKassePay(kind) {
+  const sum = kasseSummary();
+  const f = { player: '', count: 1, how: 'kasse', type: 'spieltag', amount: '', note: '' };
+  f.onSeg = (k, v) => { f[k] = v; if (k === 'player' && kind === 'shot') f.count = Math.max(1, Math.min(f.count, sum[v].shotsOpen || 1)); if (k === 'player' && kind !== 'shot' && f.type === 'late' && sum[v].lateOpen) f.amount = String(sum[v].lateOpen / 100).replace('.', ','); };
+  const draw = () => {
+    const shot = kind === 'shot';
+    const cents = shot ? (f.how === 'bestellt' ? 0 : f.count * SCHOTT_CENTS) : Math.round(Number(String(f.amount).replace(',', '.')) * 100) || 0;
+    const valid = f.player && (shot ? f.count > 0 : cents > 0);
+    openSheet(`${nav(shot ? 'Shot bezahlt' : 'Zahlung', `<button class="navbtn bold" id="go" ${valid ? '' : 'disabled'}>Speichern</button>`)}
+      <div class="lbl">Wer?</div>${seg('player', PLAYERS.map((p) => [p, esc(p) + (shot && sum[p].shotsOpen ? ` (${sum[p].shotsOpen})` : '')]), f.player, 'big')}
+      ${shot ? `<div class="group" style="margin-top:16px"><div class="row"><span class="main t">Anzahl Shots</span>
+          <div class="stepper"><button data-cnt="-1">−</button><b>${f.count}</b><button data-cnt="1">+</button></div></div></div>
+        <div class="lbl">Wie?</div>${seg('how', [['kasse', `In die Kasse (${euro(f.count * SCHOTT_CENTS)})`], ['bestellt', 'Shots bestellt']], f.how)}`
+      : `<div class="lbl">Wofür?</div>${seg('type', [['spieltag', 'Spieltag'], ['late', 'Verspätung'], ['sonstiges', 'Sonstiges']], f.type)}
+        <div class="group" style="margin-top:16px"><label class="row"><span class="main t">Betrag in €</span><input class="field" id="amount" inputmode="decimal" placeholder="0,00" value="${esc(f.amount)}"></label>
+        <label class="row"><input class="field" style="text-align:left" id="note" placeholder="Notiz (optional)" value="${esc(f.note)}"></label></div>`}`, (root) => {
+      bindCommon(root, f, draw);
+      root.querySelectorAll('[data-cnt]').forEach((b) => b.addEventListener('click', () => { f.count = Math.max(1, f.count + Number(b.dataset.cnt)); draw(); }));
+      $('#amount', root)?.addEventListener('input', (e) => { f.amount = e.target.value; const c = Math.round(Number(f.amount.replace(',', '.')) * 100) || 0; $('#go', root).disabled = !(f.player && c > 0); });
+      $('#note', root)?.addEventListener('input', (e) => { f.note = e.target.value; });
+      $('#go', root).addEventListener('click', async () => {
+        const c = shot ? (f.how === 'bestellt' ? 0 : f.count * SCHOTT_CENTS) : Math.round(Number(String(f.amount).replace(',', '.')) * 100) || 0;
+        const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        await store.addKasse(id, shot ? { type: 'shot', player: f.player, count: f.count, how: f.how, cents: c, ts: Date.now(), by: who() }
+          : { type: f.type, player: f.player, cents: c, note: f.note.trim(), ts: Date.now(), by: who() });
+        closeSheet(); toast('Gespeichert');
+      });
+    });
+  };
+  draw();
+}
 // --- Regelwerk mit Suche
 let rulesQuery = '';
 function rulesBody(q) {
@@ -514,6 +622,14 @@ const actions = {
     try { await store.endEvening(S.state.eveningId, who()); toast('Spieltag beendet. Gute Nacht!'); }
     catch (e) { toast(e instanceof RoundActiveError ? 'Erst die laufende Runde beenden' : 'Fehler: ' + e.message); }
   },
+  kasse: () => { S.page = 'kasse'; render(); scrollTo(0, 0); },
+  kasseUnlock: () => openKasseUnlock(),
+  kassePay: (k) => openKassePay(k),
+  kasseStorno: async (id) => {
+    const b = document.querySelector(`[data-action=kasseStorno][data-arg="${id}"]`);
+    if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Sicher?'; return; }
+    await store.addKasse(id, { storno: Date.now(), stornoBy: who() }); toast('Storniert');
+  },
   order: (v) => { localStorage.setItem('skat-order', v); render(); },
   schott: openSchottSheet,
   vote: async (arg) => { const [id, yes] = arg.split('|'); const me = identity().name; await store.voteSchott(id, me, yes === '1'); toast(yes === '1' ? 'Dafür gestimmt' : 'Dagegen gestimmt'); },
@@ -573,12 +689,12 @@ function askIdentity() {
 function openStartSheet() {
   if (S.round?.status === 'active') { toast('Es läuft schon eine Runde'); return; }
   const last = S.rounds[0];
-  const f = { seats: [...(last?.seats || PLAYERS)], absent: '', firstDealer: '', showSeats: false, picked: false };
+  const f = { seats: [...(last?.seats || PLAYERS)], absent: '', firstDealer: '', showSeats: false, picked: false, ramschOnly: false };
   // Gleicher Spieltag: Sitzordnung bleibt, es gibt der, der in der letzten Runde als Nächstes dran gewesen wäre.
   const sameDay = last && S.state?.eveningId && last.eveningId === S.state.eveningId;
   const suggested = sameDay && S.round?.id === last.id ? S.calc?.next?.dealer : '';
   if (sameDay && last.absent && last.absent !== '') f.absent = last.absent;
-  f.onSeg = (k, v) => { if (k === 'absent') f.absent = f.absent === v ? '' : v; else { f.firstDealer = v; f.picked = true; } };
+  f.onSeg = (k, v) => { if (k === 'absent') f.absent = f.absent === v ? '' : v; else if (k === 'modus') f.ramschOnly = v === 'ramsch'; else { f.firstDealer = v; f.picked = true; } };
   const draw = () => {
     const active = f.seats.filter((p) => p !== f.absent);
     if (!f.picked && suggested) {
@@ -588,6 +704,7 @@ function openStartSheet() {
     }
     if (!active.includes(f.firstDealer)) f.firstDealer = '';
     openSheet(`${nav('Neue Runde', `<button class="navbtn bold" id="go" ${f.firstDealer ? '' : 'disabled'}>Starten</button>`)}
+      <div class="lbl">Modus</div>${seg('modus', [['normal', 'Normal'], ['ramsch', 'Nur Ramsch']], f.ramschOnly ? 'ramsch' : 'normal')}
       <div class="lbl">Fehlt jemand?</div>
       ${seg('absent', f.seats.map((p) => [p, esc(p)]), f.absent, 'big absent')}
       <div class="lbl">Wer gibt?</div>
@@ -604,7 +721,7 @@ function openStartSheet() {
         const now = Date.now();
         try {
           const id = await store.startRound({ startedAt: now, limit: limitFor(now), seats: f.seats, absent: f.absent || null,
-            firstDealer: f.firstDealer, status: 'active', gameCount: 0, startedBy: who() });
+            firstDealer: f.firstDealer, status: 'active', gameCount: 0, startedBy: who(), ...(f.ramschOnly ? { ramschOnly: true } : {}) });
           await store.log({ ts: now, roundId: id, action: 'round-started', ...who() });
           closeSheet(); S.page = 'runde'; toast('Gut Blatt!');
         } catch (e) {

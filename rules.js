@@ -88,7 +88,7 @@ export const RULES = [
       { t: 'Karte auf dem Boden = Shotrunde gilt nur in den ersten drei Phasen (Geben, Reizen, Spiel). Fällt danach eine Karte runter, etwa beim Zusammenlegen vor dem Mischen, zählt das nicht.' },
     ] },
     { h: 'Dokumentation der Shotrunden', items: [
-      { t: 'Alle Shotrunden werden in der App eingetragen und von den Anwesenden bestätigt (Mehrheit, bei Gleichstand entscheidet Joël).' },
+      { t: 'Alle Shotrunden werden in der App eingetragen und von den Anwesenden bestätigt (Mehrheit der Anwesenden; die Stimme des Betroffenen zählt nur 80 %, bei 2:2 zahlt er also).' },
     ] },
     { h: 'Verspätungen', items: [
       { t: 'Zu spät kommen kostet je angefangene 5 Minuten 1 €.', c: [
