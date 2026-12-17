@@ -325,7 +325,8 @@ export function schottDecision(voters, votes, affected) {
 /** Statistik über Runden (mit games). Je Spieler: mitgespielt, Alleinspiele, gewonnen, Spielwerte, Ramsch, Runden. */
 export function playerStats(roundsWithGames, players = PLAYERS) {
   const st = Object.fromEntries(players.map((p) => [p, { player: p, played: 0, declared: 0, won: 0, lost: 0, valueSum: 0, best: 0, bestGame: null,
-    types: {}, ramschPlayed: 0, ramschLost: 0, rounds: 0, roundsLost: 0, roundsWon: 0, jungfrau: 0 }]));
+    types: {}, ramschPlayed: 0, ramschLost: 0, rounds: 0, roundsLost: 0, roundsWon: 0, jungfrau: 0,
+    mit: 0, mitSum: 0, ohne: 0, ohneSum: 0 }]));
   for (const r of roundsWithGames) {
     if (r.status === 'aborted') continue;
     const c = computeRound(r, (r.games || []).filter((g) => !g.deleted));
@@ -336,6 +337,7 @@ export function playerStats(roundsWithGames, players = PLAYERS) {
         const s = st[g.declarer]; const v = row.value * row.mult;
         s.declared += 1; g.won ? s.won += 1 : s.lost += 1; s.valueSum += v;
         s.types[g.type] = (s.types[g.type] || 0) + 1;
+        if (g.type !== 'null' && g.spitzen) { if (g.mitOhne === 'ohne') { s.ohne += 1; s.ohneSum += g.spitzen; } else { s.mit += 1; s.mitSum += g.spitzen; } }
         if (g.won && v > s.best) { s.best = v; s.bestGame = g; }
       }
       if (g.kind === 'ramsch' && g.loser && st[g.loser]) st[g.loser].ramschLost += 1;
