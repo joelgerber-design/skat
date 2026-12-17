@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, teamStats, heatLevel, displayText, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=61';
-import { createStore, RoundActiveError } from './store.js?v=61';
-import { RULES, RULES_INTRO } from './rules.js?v=61';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=61';
-const APP_VERSION = 61; // mit ./bump.sh hochzählen
+} from './logic.js?v=62';
+import { createStore, RoundActiveError } from './store.js?v=62';
+import { RULES, RULES_INTRO } from './rules.js?v=62';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=62';
+const APP_VERSION = 62; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -670,9 +670,6 @@ function renderStats() {
       <div class="row"><span class="main t">Ø Spielwert <span class="s">inkl. Bock/Kontra</span></span><span class="r">${s.declared ? Math.round(s.avgValue) : '–'}</span></div>
       <div class="row"><span class="main t">Bestes Spiel</span><span class="r">${s.bestGame ? `${s.best} <span class="s">${esc(describe(s.bestGame))}</span>` : '–'}</span></div>
       ${s.favType ? `<button class="row chev" data-action="favs" data-arg="${esc(s.player)}"><span class="main t">Lieblingsspiel</span><span class="r">${SUITS[s.favType].symbol} ${SUITS[s.favType].label} <span class="s">${s.types[s.favType]}× von ${s.declared} (${pct(s.types[s.favType] / s.declared)})</span></span></button>` : ''}
-${[['hand', 'Hand'], ['schneider', 'Schneider'], ['schwarz', 'Schwarz']].map(([k, l]) => { const [n, w] = s.flags[k]; const open = S.statOpen?.[s.player + k];
-        return `<button class="row" data-action="statFlag" data-arg="${esc(s.player + k)}"><span class="main t">${l} <span class="s">${open ? '▾' : '▸'}</span></span><span class="r">${n}× <span class="s">von ${s.declared}${s.declared ? ` (${pct(n / s.declared)})` : ''}</span></span></button>`
-          + (open ? `<div class="row subrow"><span class="main t sublbl">davon gewonnen</span><span class="r">${w}× <span class="s">von ${n}${n ? ` (${pct(w / n)})` : ''}</span></span></div>` : ''); }).join('')}
       ${xy('Gewinnt Gegenspiele', s.oppWon, s.oppPlayed)}
       ${xy('Ramsch verloren', s.ramschLost, s.ramschPlayed)}
       ${xy('Spieltage gewonnen', dayWon[s.player] || 0, dayPlayed[s.player] || 0)}
@@ -699,7 +696,6 @@ ${[['hand', 'Hand'], ['schneider', 'Schneider'], ['schwarz', 'Schwarz']].map(([k
 const actions = {
   start: openStartSheet,
   favs: (p) => openFavSheet(p),
-  statFlag: (k) => { S.statOpen = { ...(S.statOpen || {}), [k]: !S.statOpen?.[k] }; render(); },
   statTab: (t) => { S.statTab = t; render(); },
   add: () => openGameSheet(null),
   edit: (id) => openGameSheet(id),
@@ -1047,6 +1043,9 @@ function openFavSheet(p) {
     <p class="section-f">Ø gesamt: „mit 2“ heißt im Schnitt mit 2 Buben gespielt, „ohne“ zählt dagegen. Oben steht, wer am meisten Buben hatte.</p>` : '';
   openSheet(`<div class="navbar"><span></span><h3>${esc(p)}</h3><button class="navbtn bold" data-close>Fertig</button></div>
     <div class="lbl">Spielarten · ${s.declared} eigene Spiele</div><div class="group">${types}</div>
+    <div class="lbl">Hand · Schneider · Schwarz</div><div class="group">${[['hand', 'Hand'], ['schneider', 'Schneider'], ['schwarz', 'Schwarz']].map(([k, l]) => { const [n, w] = s.flags[k];
+      return `<div class="row"><span class="main t">${l}</span><span class="r">${n}× <span class="s">${s.declared ? pct(n / s.declared) : '–'}</span></span></div>
+        <div class="row subrow"><span class="main t sublbl">davon gewonnen</span><span class="r">${w}× <span class="s">von ${n}${n ? ` (${pct(w / n)})` : ''}</span></span></div>`; }).join('')}</div>
     <div class="lbl">Buben <span style="text-transform:none">(ohne Null)</span></div><div class="group">${row('Mit', s.mit, s.mitSum)}${row('Ohne', s.ohne, s.ohneSum)}</div>
     ${table}`, (root) => root.querySelector('[data-close]').addEventListener('click', closeSheet));
 }
