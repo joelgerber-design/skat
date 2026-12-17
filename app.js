@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, teamStats, heatLevel, displayText, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=78';
-import { createStore, RoundActiveError } from './store.js?v=78';
-import { RULES, RULES_INTRO } from './rules.js?v=78';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=78';
-const APP_VERSION = 78; // mit ./bump.sh hochzählen
+} from './logic.js?v=79';
+import { createStore, RoundActiveError } from './store.js?v=79';
+import { RULES, RULES_INTRO } from './rules.js?v=79';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=79';
+const APP_VERSION = 79; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -573,7 +573,9 @@ function renderSpieltag() {
     ${list ? `<div class="section-h">Runden</div><div class="group">${list}${moreBtn('sr', d.rounds.length, 'Runden')}</div>` : ''}`;
 }
 // --- Kasse (Piede): Zahlungen, bezahlte Shots. Eintragen nur mit Kassen-Passwort.
-const kasseOk = () => localStorage.getItem('skat-kasse') === kassePasswordHash;
+// Entsperrung gilt nur bis zum nächsten App-Start (nur im Speicher, nicht gespeichert).
+const UNLOCK = {}; localStorage.removeItem('skat-kasse'); localStorage.removeItem('skat-shot');
+const kasseOk = () => UNLOCK['skat-kasse'] === kassePasswordHash;
 function kasseEntries() {
   const start = seasonStart(S.season);
   return Object.entries(S.kasse || {}).map(([id, e]) => ({ id, ...e })).filter((e) => (e.ts || 0) >= start).sort((a, b) => b.ts - a.ts);
@@ -624,7 +626,7 @@ function openShotPay(conv = false) {
   const st = currentStandings();
   const f = { player: '', count: 1 };
   f.onSeg = (k, v) => { f[k] = v; };
-  const unlocked = () => localStorage.getItem('skat-shot') === shotPasswordHash || kasseOk();
+  const unlocked = () => UNLOCK['skat-shot'] === shotPasswordHash || kasseOk();
   const draw = () => {
     const open = (p) => Math.max(0, st[p].schottCount - shotsPaidOf(p));
     openSheet(`${nav(conv ? 'Zu Altlasten' : 'Shot bezahlt', `<button class="navbtn bold" id="go" ${f.player ? '' : 'disabled'}>Speichern</button>`)}
@@ -644,18 +646,18 @@ function openShotPay(conv = false) {
   };
   draw();
 }
-function shotOk() { return localStorage.getItem('skat-shot') === shotPasswordHash || kasseOk(); }
+function shotOk() { return UNLOCK['skat-shot'] === shotPasswordHash || kasseOk(); }
 /** Passwort direkt beim Antippen abfragen, danach gleich weiter zum Formular. */
 function openUnlock(kind, then) {
   const shot = kind === 'shot';
   openSheet(`${nav(shot ? 'Shot-Passwort' : 'Kassen-Passwort', '<button class="navbtn bold" id="go">Weiter</button>')}
     <div class="group"><label class="row"><input class="field" style="text-align:left" type="password" id="pw" placeholder="Passwort" autocomplete="off"></label></div>
-    <p class="section-f">Das Handy bleibt danach entsperrt.</p>`, (root) => {
+    <p class="section-f">Gilt bis die App neu gestartet wird.</p>`, (root) => {
     root.querySelector('[data-close]').addEventListener('click', closeSheet);
     const go = async () => {
       const h = await sha256($('#pw', root).value.trim());
       if (h !== (shot ? shotPasswordHash : kassePasswordHash)) { toast('Falsches Passwort'); return; }
-      localStorage.setItem(shot ? 'skat-shot' : 'skat-kasse', h); then();
+      UNLOCK[shot ? 'skat-shot' : 'skat-kasse'] = h; then();
     };
     $('#go', root).addEventListener('click', go);
     $('#pw', root).addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
@@ -665,13 +667,13 @@ function openUnlock(kind, then) {
 function openKasseUnlock() {
   openSheet(`${nav('Kasse entsperren')}
     <div class="group"><label class="row"><input class="field" style="text-align:left" type="password" id="pw" placeholder="Kassen-Passwort" autocomplete="off"></label></div>
-    <p class="section-f">Das Handy bleibt danach entsperrt.</p>
+    <p class="section-f">Gilt bis die App neu gestartet wird.</p>
     <button class="btn" id="go" style="margin-top:22px">Entsperren</button>`, (root) => {
     root.querySelector('[data-close]').addEventListener('click', closeSheet);
     $('#go', root).addEventListener('click', async () => {
       const h = await sha256($('#pw', root).value.trim());
       if (h !== kassePasswordHash) { toast('Falsches Passwort'); return; }
-      localStorage.setItem('skat-kasse', h); closeSheet(); render(); toast('Kasse entsperrt');
+      UNLOCK['skat-kasse'] = h; closeSheet(); render(); toast('Kasse entsperrt');
     });
   });
 }
