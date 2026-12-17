@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, teamStats, heatLevel, displayText, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=72';
-import { createStore, RoundActiveError } from './store.js?v=72';
-import { RULES, RULES_INTRO } from './rules.js?v=72';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=72';
-const APP_VERSION = 72; // mit ./bump.sh hochzählen
+} from './logic.js?v=73';
+import { createStore, RoundActiveError } from './store.js?v=73';
+import { RULES, RULES_INTRO } from './rules.js?v=73';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=73';
+const APP_VERSION = 73; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -23,6 +23,10 @@ function fixNames(root) {
 }
 new MutationObserver((ms) => { for (const m of ms) { if (m.type === 'characterData') fixNames(m.target); else m.addedNodes.forEach((n) => fixNames(n)); } })
   .observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+
+// Listen: standardmäßig nur die letzten 3, Rest aufklappbar (gilt app-weit)
+const cap = (key, items) => (S.exp?.[key] ? items : items.slice(0, 3));
+const moreBtn = (key, n, what = 'Einträge') => n > 3 ? `<button class="row" data-action="exp" data-arg="${key}"><span class="main t" style="color:var(--tint)">${S.exp?.[key] ? 'Weniger anzeigen' : `Alle ${n} ${what} anzeigen`}</span></button>` : '';
 
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
@@ -384,14 +388,15 @@ function renderRanking() {
 function renderPlayer() {
   const p = S.player; const s = currentStandings()[p]; const start = seasonStart(S.season);
   const rounds = S.rounds.filter((r) => r.startedAt >= start && r.status === 'finished' && r.seats.includes(p));
-  const rows = rounds.map((r) => {
+  const rows = cap('pr', rounds).map((r) => {
     const lost = (r.losers || []).includes(p); const lg = r.lossGames?.[p] || 0;
     return `<button class="row chev" ${r.historic ? `data-action="spieltag" data-arg="${esc(r.eveningId)}"` : `data-action="detail" data-arg="${esc(r.id)}"`}><div class="main">
       <div class="t">${fmtDate(r.startedAt)}${lost ? ' <span class="tag lost">verloren</span>' : ''}</div>
       <div class="s">${r.historic ? `Spieltag vom Block${r.place ? ` · ${esc(r.place)}` : ''}` : p === r.absent ? 'fehlte · Durchschnitt' : `Stand ${r.totals?.[p] ?? 0} von ${r.limit}`}${lg ? ` · ${lg} Verlustspiel${lg === 1 ? '' : 'e'}` : ''}</div>
     </div><div class="r"><b style="color:${lost ? 'var(--red)' : 'var(--label)'}">${euro(r.payments?.[p] || 0)}</b></div></button>`;
   }).join('');
-  const sch = S.schott.filter((x) => x.player === p && x.createdAt >= start && x.status !== 'rejected').map((x) => `<div class="row"><div class="main">
+  const schAll = S.schott.filter((x) => x.player === p && x.createdAt >= start && x.status !== 'rejected').sort((a, b) => b.createdAt - a.createdAt);
+  const sch = cap('ps', schAll).map((x) => `<div class="row"><div class="main">
       <div class="t">${x.kind === 'late' ? `Verspätung ${x.minutes} Min.` : esc(x.reason || 'Shot')}</div><div class="s">${fmtDate(x.createdAt)} · ${x.status === 'confirmed' ? 'bestätigt' : 'wartet auf Bestätigung'}</div></div>
       <div class="r">${euro(x.kind === 'late' ? x.cents || 0 : SCHOTT_CENTS)}</div></div>`).join('');
   const op = S.season?.opening?.[p];
@@ -406,17 +411,17 @@ function renderPlayer() {
     </div>
     ${op ? `<p class="section-f">Enthält Startstand der Season: ${euro(op.points || 0)}, ${op.lossCount || 0} Verlustspiele, ${op.schott || 0} Shots.</p>` : ''}
     <div class="section-h">Spielverlauf</div>
-    <div class="group">${rows || '<div class="row"><span class="main s">Noch keine Runde in dieser Season</span></div>'}</div>
-    ${sch ? `<div class="section-h">Shots & Verspätungen</div><div class="group">${sch}</div>` : ''}`;
+    <div class="group">${rows || '<div class="row"><span class="main s">Noch keine Runde in dieser Season</span></div>'}${moreBtn('pr', rounds.length)}</div>
+    ${sch ? `<div class="section-h">Shots & Verspätungen</div><div class="group">${sch}${moreBtn('ps', schAll.length)}</div>` : ''}`;
 }
 
 /** Liste aller Verspätungen der Season, neueste zuerst. */
 function lateHtml() {
   const start = seasonStart(S.season);
   const xs = S.schott.filter((x) => x.kind === 'late' && (x.createdAt || 0) >= start && x.status !== 'rejected').sort((a, b) => b.createdAt - a.createdAt);
-  return `<div class="section-h">Verspätungen</div><div class="group">${xs.map((x) => `<div class="row"><div class="main">
+  return `<div class="section-h">Verspätungen</div><div class="group">${cap('late', xs).map((x) => `<div class="row"><div class="main">
       <div class="t">${esc(x.player)} · ${x.minutes} Min.</div><div class="s">${fmtDate(x.createdAt)} ${new Date(x.createdAt).getFullYear()}</div></div>
-      <div class="r">${euro(x.cents || 0)}</div></div>`).join('') || '<div class="row"><span class="main s">Noch keine</span></div>'}</div>`;
+      <div class="r">${euro(x.cents || 0)}</div></div>`).join('') || '<div class="row"><span class="main s">Noch keine</span></div>'}${moreBtn('late', xs.length)}</div>`;
 }
 
 /** Shot-Verlauf eines Spielers: neue Shots und bezahlte Shots mit Datum. */
@@ -429,8 +434,8 @@ function renderShotPlayer() {
     ...kasseEntries().filter((e) => e.type === 'shot' && e.player === p)
       .map((e) => ({ ts: e.ts, html: `<div class="t">${e.how === 'altlast' ? '📒' : '✓'} ${e.count} ${e.count === 1 ? 'Shot' : 'Shots'} ${e.how === 'altlast' ? 'in Altlasten umgewandelt' : 'bezahlt'}</div><div class="s">${fmtDate(e.ts)} ${new Date(e.ts).getFullYear()}${e.storno ? ' · storniert' : ''}</div>`, r: `−${euro(e.cents || 0)}`, cls: e.storno ? ' struck' : ' paid' })),
   ].sort((a, b) => b.ts - a.ts);
-  const rows = ev.map((x) => `<div class="row${x.cls}"><div class="main">${x.html}</div><div class="r">${x.r}</div></div>`).join('')
-    + (op ? `<div class="row"><div class="main"><div class="t">🥃 ${op} ${op === 1 ? 'Shot' : 'Shots'} ohne Datum</div><div class="s">aus dem Chat, vor dem 24.01.2026</div></div><div class="r">+${euro(op * SCHOTT_CENTS)}</div></div>` : '');
+  const rows = cap('sh', ev).map((x) => `<div class="row${x.cls}"><div class="main">${x.html}</div><div class="r">${x.r}</div></div>`).join('')
+    + (op && (S.exp?.sh || ev.length < 3) ? `<div class="row"><div class="main"><div class="t">🥃 ${op} ${op === 1 ? 'Shot' : 'Shots'} ohne Datum</div><div class="s">aus dem Chat, vor dem 24.01.2026</div></div><div class="r">+${euro(op * SCHOTT_CENTS)}</div></div>` : '');
   return `<div class="navbar"><button class="navbtn" data-action="history">‹ Rangliste</button></div>
     <h1 class="large">${esc(p)}</h1><p class="sub">Shots · ${seasonLabel()}</p>
     <div class="group">
@@ -439,7 +444,7 @@ function renderShotPlayer() {
       <div class="row"><span class="main t"><b>Offen</b></span><span class="r"><b style="color:var(--label)">${Math.max(0, s.schottCount - paid)}</b></span></div>
     </div>
     <div class="section-h">Verlauf</div>
-    <div class="group">${rows || '<div class="row"><span class="main s">Noch keine Shots</span></div>'}</div>`;
+    <div class="group">${rows || '<div class="row"><span class="main s">Noch keine Shots</span></div>'}${moreBtn('sh', ev.length + (op ? 1 : 0))}</div>`;
 }
 
 /** Anwesende: laufende Runde, sonst letzte Runde des offenen Abends, sonst alle vier. */
@@ -560,13 +565,13 @@ function renderSpieltag() {
   const rows = players.map((p) => `<tr><td class="nm">${esc(p)}</td><td>${n(cum[p].at(-1) || 0)}</td><td>${n(vl(p))}</td><td>${n(late(p))}</td><td>${n(shots(p))}</td><td><b>${num(total(p))}</b></td></tr>`).join('');
   const sum = `<tr class="sum"><td class="nm">Summe</td><td>${num(col((p) => cum[p].at(-1) || 0))}</td><td>${n(col(vl))}</td><td>${n(col(late))}</td><td>${n(col(shots))}</td><td><b>${num(col(total))}</b></td></tr>`;
   const hist = d.rounds.every((r) => r.historic);
-  const list = hist ? '' : d.rounds.map((r) => `<button class="row chev" data-action="detail" data-arg="${esc(r.id)}"><div class="main">
+  const list = hist ? '' : cap('sr', [...d.rounds].reverse()).map((r) => `<button class="row chev" data-action="detail" data-arg="${esc(r.id)}"><div class="main">
       <div class="t">Runde ${r.roundNo || ''}</div><div class="s">${esc(names(r.losers || []))} verliert</div></div>
       <div class="r">${euro(Object.values(r.payments || {}).reduce((a, b) => a + b, 0))}</div></button>`).join('');
   return `${back}<h1 class="large">Spieltag</h1><p class="sub">${dayLabel(d.rounds[0].startedAt)}${d.rounds[0].place ? ` · ${esc(d.rounds[0].place)}` : ''} · ${hist ? 'vom Papier-Block übernommen' : `${d.rounds.length} ${d.rounds.length === 1 ? 'Runde' : 'Runden'}`}</p>
     <div class="block-wrap"><table class="block day">${head}${rows}${sum}</table></div>
     <p class="section-f">Runden = Summe aller Runden des Tages in €. VL = Verlustspiele, Versp. = Verspätungen, Shots = bestätigte Shots des Tages.</p>
-    ${list ? `<div class="section-h">Runden</div><div class="group">${list}</div>` : ''}`;
+    ${list ? `<div class="section-h">Runden</div><div class="group">${list}${moreBtn('sr', d.rounds.length, 'Runden')}</div>` : ''}`;
 }
 // --- Kasse (Piede): Zahlungen, bezahlte Shots. Eintragen nur mit Kassen-Passwort.
 const kasseOk = () => localStorage.getItem('skat-kasse') === kassePasswordHash;
@@ -585,29 +590,33 @@ function kasseSummary() {
   }));
 }
 function renderKasse() {
-  const sum = kasseSummary(); const es = kasseEntries().filter((e) => e.type === 'zahlung'); const ok = kasseOk();
-  const stand = kasseEntries().find((e) => e.type === 'stand' && !e.storno);
+  const sum = kasseSummary(); const ok = kasseOk();
+  // Verlauf: Zahlungen, bar bezahlte Shots und gesetzte Kassenstände
+  const es = kasseEntries().filter((e) => e.type === 'zahlung' || e.type === 'stand' || (e.type === 'shot' && e.how === 'kasse'));
+  const base = kasseEntries().find((e) => e.type === 'stand' && !e.storno);
+  const inflow = es.filter((e) => !e.storno && e.type !== 'stand' && (!base || e.ts > base.ts)).reduce((a, e) => a + (e.cents || 0), 0);
+  const stand = { cents: (base?.cents || 0) + inflow, ts: base?.ts, by: base?.by, set: !!base || inflow > 0 };
   const totalPaid = Object.values(sum).reduce((a, s) => a + s.paid, 0);
   const totalAll = Object.values(sum).reduce((a, s) => a + s.total, 0); const totalOpen = Object.values(sum).reduce((a, s) => a + Math.max(0, s.open), 0);
   const rows = [...PLAYERS].sort((a, b) => sum[b].open - sum[a].open).map((p) => { const s = sum[p]; return `<div class="row"><div class="main"><div class="t">${esc(p)}</div>
       <div class="s">Gesamt ${euro(s.total)} · bezahlt ${euro(s.paid)}</div></div>
       <div class="r"><b style="color:${s.open > 0 ? 'var(--red)' : 'var(--tint)'}">${euro(s.open)}</b></div></div>`; }).join('');
-  const list = es.map((e) => `<div class="row${e.storno ? ' struck' : ''}"><div class="main">
-      <div class="t">${esc(e.player)}${e.type === 'shot' ? ` · ${e.count} ${e.count === 1 ? 'Shot' : 'Shots'}` : ''}</div>
+  const list = cap('kasse', es).map((e) => `<div class="row${e.storno ? ' struck' : ''}"><div class="main">
+      <div class="t">${e.type === 'stand' ? '🧾 Kassenstand gesetzt' : `${esc(e.player)}${e.type === 'shot' ? ` · ${e.count} ${e.count === 1 ? 'Shot' : 'Shots'}` : ''}`}</div>
       <div class="s">${fmtDate(e.ts)} ${fmtTime(e.ts)} · ${esc(e.by?.by || '?')}${e.note ? ` · ${esc(e.note)}` : ''}${e.storno ? ' · storniert' : ''}</div></div>
-      <div class="r">${euro(e.type === 'shot' && e.how === 'bestellt' ? 0 : e.cents || 0)}</div>
+      <div class="r">${e.type === 'stand' ? '= ' : '+'}${euro(e.cents || 0)}</div>
       ${ok && !e.storno ? `<button class="navbtn" style="color:var(--red);margin-left:10px" data-action="kasseStorno" data-arg="${esc(e.id)}">Storno</button>` : ''}</div>`).join('');
   return `<div class="navbar"><button class="navbtn" data-action="history">‹ Rangliste</button></div>
     <h1 class="large">Kasse</h1><p class="sub">${seasonLabel()} · eingezahlt ${euro(totalPaid)}</p>
     <div class="group">
-      <button class="row chev" data-action="kasseStand"><div class="main"><div class="t">Kassenstand</div><div class="s">${stand ? `Stand ${fmtDate(stand.ts)} ${new Date(stand.ts).getFullYear()} · ${esc(stand.by?.by || '?')}` : 'noch nicht eingetragen'}</div></div><span class="r">${euro(stand?.cents || 0)}</span></button>
+      <button class="row chev" data-action="kasseStand"><div class="main"><div class="t">Kassenstand</div><div class="s">${base ? `gesetzt ${fmtDate(base.ts)} ${new Date(base.ts).getFullYear()}${inflow ? ` + ${euro(inflow)} Einzahlungen` : ''}` : inflow ? 'aus Einzahlungen' : 'noch nicht eingetragen'}</div></div><span class="r">${euro(stand?.cents || 0)}</span></button>
       <div class="row"><span class="main t">Offen <span class="s">ohne Shots</span></span><span class="r">${euro(totalOpen)}</span></div>
       <div class="row"><span class="main t"><b>Zusammen</b></span><span class="r"><b style="color:var(--label)">${euro((stand?.cents || 0) + totalOpen)}</b></span></div>
     </div>
     <div class="section-h">Offen</div><div class="group">${rows}</div>
     <div class="group" style="margin-top:16px"><button class="row center" data-action="kassePay"><span class="t">💶 Zahlung eintragen</span></button></div>
     ${ok ? '' : '<p class="section-f">Fragt nach dem Kassen-Passwort.</p>'}
-    <div class="section-h">Zahlungen</div><div class="group">${list || '<div class="row"><span class="main s">Noch keine Zahlungen</span></div>'}</div>`;
+    <div class="section-h">Verlauf</div><div class="group">${list || '<div class="row"><span class="main s">Noch keine Einträge</span></div>'}${moreBtn('kasse', es.length)}</div>`;
 }
 function shotsPaidOf(p) { return kasseEntries().filter((e) => !e.storno && e.player === p && e.type === 'shot').reduce((a, e) => a + (e.count || 0), 0); }
 function openShotPay(conv = false) {
@@ -773,6 +782,7 @@ function renderStats() {
 const actions = {
   start: openStartSheet,
   favs: (p) => openFavSheet(p),
+  exp: (k) => { S.exp = { ...(S.exp || {}), [k]: !S.exp?.[k] }; render(); },
   allPaid: () => { S.allPaid = !S.allPaid; render(); },
   shotPlayer: (p) => { S.player = p; S.page = 'shotplayer'; render(); scrollTo(0, 0); },
   allDaysR: () => { S.allDaysR = !S.allDaysR; render(); },
