@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, teamStats, heatLevel, displayText, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=66';
-import { createStore, RoundActiveError } from './store.js?v=66';
-import { RULES, RULES_INTRO } from './rules.js?v=66';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=66';
-const APP_VERSION = 66; // mit ./bump.sh hochzählen
+} from './logic.js?v=67';
+import { createStore, RoundActiveError } from './store.js?v=67';
+import { RULES, RULES_INTRO } from './rules.js?v=67';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=67';
+const APP_VERSION = 67; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -277,12 +277,13 @@ function renderIdle() {
     ? `<div class="head"><h1 class="large">Spieltag</h1><div class="head-r"><div class="sub">seit ${fmtTime(ev.startedAt)} · bis ${limitFor(Date.now())}</div></div></div>`
     : `<div class="head"><h1 class="large">Skat</h1><div class="head-r"><div class="sub">Heute bis ${limitFor(Date.now())}</div></div></div>`;
   const days = spieltage();
-  const list = days.map((d) => `<button class="row chev${d.rounds[0].historic ? ' hist' : ''}" data-action="spieltag" data-arg="${esc(d.id)}"><div class="main">
+  const moreR = days.length > 3 ? `<button class="row" data-action="allDaysR"><span class="main t" style="color:var(--tint)">${S.allDaysR ? 'Weniger anzeigen' : `Alle ${days.length} Spieltage anzeigen`}</span></button>` : '';
+  const list = (S.allDaysR ? days : days.slice(0, 3)).map((d) => `<button class="row chev${d.rounds[0].historic ? ' hist' : ''}" data-action="spieltag" data-arg="${esc(d.id)}"><div class="main">
       <div class="t">Spieltag ${dayLabel(d.rounds[0].startedAt)}${d.rounds[0].place ? ` · ${esc(d.rounds[0].place)}` : ''}${ev && d.id === ev.id ? ' <span class="tag">läuft</span>' : ''}</div>
       <div class="s">${d.rounds[0].historic ? 'vom Block' : `${d.rounds.length} ${d.rounds.length === 1 ? 'Runde' : 'Runden'}`} · ${euro(d.rounds.reduce((a, r) => a + Object.values(r.payments || {}).reduce((x, y) => x + y, 0), 0))}</div>
     </div></button>`).join('');
   return hdr + demoNote()
-    + (list ? `<div class="section-h">Spieltage</div><div class="group">${list}</div>` : '<div class="empty"><div class="icon">♣</div><p>Noch kein Spieltag.<br>Gut Blatt!</p></div>')
+    + (list ? `<div class="section-h">Spieltage</div><div class="group">${list}${moreR}</div>` : '<div class="empty"><div class="icon">♣</div><p>Noch kein Spieltag.<br>Gut Blatt!</p></div>')
     + (ev ? `<div class="group" style="margin-top:22px"><button class="row center" data-action="endEvening"><span class="t" style="color:var(--red)">Spieltag beenden</span></button></div>
       <p class="section-f">Danach startet die nächste Runde einen neuen Spieltag.</p>` : '');
 }
@@ -321,6 +322,7 @@ function amountFor(s, mode) {
   if (mode === 'spiele') return s.points;
   if (mode === 'verlust') return s.lossCents;
   if (mode === 'schott') return s.schottCents;
+  if (mode === 'spaet') return s.lateCents;
   return s.points + (S.incLoss ? s.lossCents : 0) + (S.incSchott ? s.schottCents : 0) + (S.incLegacy ? legacyOf(s.player) : 0) + (S.incLate ? s.lateCents : 0);
 }
 function legacy() { return seasonHasOpening(S.season) ? (S.season?.legacy || {}) : {}; }
@@ -330,9 +332,12 @@ function renderRanking() {
   const list = Object.values(st).sort((a, b) => amountFor(a, mode) - amountFor(b, mode));
   const detail = (s) => mode === 'verlust' ? `${s.lossCount} ${s.lossCount === 1 ? 'Spiel' : 'Spiele'} verloren`
     : mode === 'schott' ? `${s.schottCount} ${s.schottCount === 1 ? 'Shot' : 'Shots'} · ${shotsPaidOf(s.player)} bezahlt · ${Math.max(0, s.schottCount - shotsPaidOf(s.player))} offen`
+    : mode === 'spaet' ? `${s.lateCount || 0}× zu spät`
     : mode === 'spiele' ? ''
     : [S.incLoss && `${s.lossCount} Verlust`, S.incSchott && `${s.schottCount} Shots`, S.incLegacy && legacyOf(s.player) && `Altlasten ${euro(legacyOf(s.player))}`, S.incLate && s.lateCents && `Verspätung ${euro(s.lateCents)}`].filter(Boolean).join(' · ');
-  const rows = list.map((s, i) => `<button class="row chev" data-action="${mode === 'schott' ? 'shotPlayer' : 'player'}" data-arg="${esc(s.player)}">
+  const rows = list.map((s, i) => mode === 'spaet' ? `<div class="row"><span class="rank">${i + 1}</span>
+      <div class="main"><div class="t">${esc(s.player)}</div><div class="s">${detail(s)}</div></div>
+      <div class="r"><b style="color:var(--label)">${euro(amountFor(s, mode))}</b></div></div>` : `<button class="row chev" data-action="${mode === 'schott' ? 'shotPlayer' : 'player'}" data-arg="${esc(s.player)}">
       <span class="rank">${i + 1}</span>
       <div class="main"><div class="t">${esc(s.player)}</div>${detail(s) ? `<div class="s">${detail(s)}</div>` : ''}</div>
       <div class="r"><b style="color:var(--label)">${euro(amountFor(s, mode))}</b></div></button>`).join('');
@@ -354,23 +359,24 @@ function renderRanking() {
     </div></button>`).join('');
   return `<div class="navbar"></div>
     <h1 class="large">Rangliste</h1><p class="sub">${seasonLabel()} · wenig zahlen ist gut</p>
-    ${seg('rank', [['gesamt', 'Gesamt'], ['spiele', 'Spiele'], ['verlust', 'Verlust'], ['schott', 'Shots']], mode).replaceAll('type="button"', 'type="button" data-action="rank"').replace(/data-v="(\w+)"/g, 'data-v="$1" data-arg="$1"')}
+    ${seg('rank', [['gesamt', 'Gesamt'], ['spiele', 'Spiele'], ['verlust', 'Verlust'], ['schott', 'Shots'], ['spaet', 'Zu spät']], mode).replaceAll('type="button"', 'type="button" data-action="rank"').replace(/data-v="(\w+)"/g, 'data-v="$1" data-arg="$1"')}
     ${toggles}
     <div class="section-h">&nbsp;</div>
     <div class="group">${rows}${unassigned ? `<div class="row"><span class="main t">Übernahme</span><span class="r">${euro(unassigned)}</span></div>` : ''}<div class="row"><span class="main t">Summe</span><span class="r"><b style="color:var(--tint)">${euro(sum)}</b></span></div></div>
-    ${rounds ? `<div class="section-h">Spieltage</div><div class="group">${rounds}${more}</div>` : ''}
+    ${mode === 'spaet' ? lateHtml() : ''}
+    ${rounds && (mode === 'spiele' || mode === 'verlust') ? `<div class="section-h">Spieltage</div><div class="group">${rounds}${more}</div>` : ''}
     ${mode === 'schott' ? `<div class="group" style="margin-top:22px"><button class="row center" data-action="shotPay"><span class="t">🥃 Shot bezahlt</span></button></div>
       <p class="section-f">Eintragen nur mit Shot-Passwort.</p>
       <div class="section-h">Bezahlte Shots</div><div class="group">${paidShots.slice(0, S.allPaid ? undefined : 3).map((e) => `<div class="row${e.storno ? ' struck' : ''}"><div class="main">
         <div class="t">${esc(e.player)} · ${e.count} ${e.count === 1 ? 'Shot' : 'Shots'}</div><div class="s">${fmtDate(e.ts)} ${fmtTime(e.ts)} · eingetragen von ${esc(e.by?.by || '?')}${e.storno ? ' · storniert' : ''}</div></div>
         <div class="r">${euro(e.cents || 0)}</div></div>`).join('') || '<div class="row"><span class="main s">Noch keine</span></div>'}${paidShots.length > 3 ? `<button class="row" data-action="allPaid"><span class="main t" style="color:var(--tint)">${S.allPaid ? 'Weniger anzeigen' : `Alle ${paidShots.length} anzeigen`}</span></button>` : ''}</div>` : ''}
-    ${mode === 'schott' ? '' : `<div class="group" style="margin-top:22px"><button class="row chev" data-action="kasse"><span class="main t">💶 Kasse</span><span class="r">offen ${euro(Object.values(kasseSummary()).reduce((x, k) => x + Math.max(0, k.open), 0))}</span></button></div>`}
-    <div class="section-h">Season</div>
+    ${mode === 'schott' || mode === 'spaet' ? '' : `<div class="group" style="margin-top:22px"><button class="row chev" data-action="kasse"><span class="main t">💶 Kasse</span><span class="r">offen ${euro(Object.values(kasseSummary()).reduce((x, k) => x + Math.max(0, k.open), 0))}</span></button></div>`}
+    ${mode !== 'gesamt' ? '' : `<div class="section-h">Season</div>
     <div class="group"><label class="row setting"><span class="t">Season endet am</span>
       <input class="field date" type="date" id="seasonEnd" value="${S.season?.endsAt && Date.now() < S.season.endsAt ? new Date(S.season.endsAt).toISOString().slice(0, 10) : ''}"></label></div>
-    <p class="section-f">Bis ihr ein Datum wählt, zählt alles weiter. Ab dem Datum beginnt automatisch eine neue Season bei 0.</p>
-    <div class="section-h">Dieses Gerät</div>
-    <div class="group"><button class="row chev" data-action="me"><span class="main t">Ich bin</span><span class="r">${esc(identity().name || 'nicht gewählt')}</span></button></div>`;
+    <p class="section-f">Bis ihr ein Datum wählt, zählt alles weiter. Ab dem Datum beginnt automatisch eine neue Season bei 0.</p>`}
+    ${mode !== 'schott' ? '' : `<div class="section-h">Dieses Gerät</div>
+    <div class="group"><button class="row chev" data-action="me"><span class="main t">Ich bin</span><span class="r">${esc(identity().name || 'nicht gewählt')}</span></button></div>`}`;
 }
 
 function renderPlayer() {
@@ -400,6 +406,15 @@ function renderPlayer() {
     <div class="section-h">Spielverlauf</div>
     <div class="group">${rows || '<div class="row"><span class="main s">Noch keine Runde in dieser Season</span></div>'}</div>
     ${sch ? `<div class="section-h">Shots & Verspätungen</div><div class="group">${sch}</div>` : ''}`;
+}
+
+/** Liste aller Verspätungen der Season, neueste zuerst. */
+function lateHtml() {
+  const start = seasonStart(S.season);
+  const xs = S.schott.filter((x) => x.kind === 'late' && (x.createdAt || 0) >= start && x.status !== 'rejected').sort((a, b) => b.createdAt - a.createdAt);
+  return `<div class="section-h">Verspätungen</div><div class="group">${xs.map((x) => `<div class="row"><div class="main">
+      <div class="t">${esc(x.player)} · ${x.minutes} Min.</div><div class="s">${fmtDate(x.createdAt)} ${new Date(x.createdAt).getFullYear()}</div></div>
+      <div class="r">${euro(x.cents || 0)}</div></div>`).join('') || '<div class="row"><span class="main s">Noch keine</span></div>'}</div>`;
 }
 
 /** Shot-Verlauf eines Spielers: neue Shots und bezahlte Shots mit Datum. */
@@ -725,6 +740,7 @@ const actions = {
   favs: (p) => openFavSheet(p),
   allPaid: () => { S.allPaid = !S.allPaid; render(); },
   shotPlayer: (p) => { S.player = p; S.page = 'shotplayer'; render(); scrollTo(0, 0); },
+  allDaysR: () => { S.allDaysR = !S.allDaysR; render(); },
   allDays: () => { S.allDays = !S.allDays; render(); },
   statTab: (t) => { S.statTab = t; render(); },
   add: () => openGameSheet(null),
