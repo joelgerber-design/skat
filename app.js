@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, heatLevel, displayText, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=58';
-import { createStore, RoundActiveError } from './store.js?v=58';
-import { RULES, RULES_INTRO } from './rules.js?v=58';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=58';
-const APP_VERSION = 58; // mit ./bump.sh hochzählen
+} from './logic.js?v=59';
+import { createStore, RoundActiveError } from './store.js?v=59';
+import { RULES, RULES_INTRO } from './rules.js?v=59';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=59';
+const APP_VERSION = 59; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -276,7 +276,7 @@ function renderIdle() {
     ? `<div class="head"><h1 class="large">Spieltag</h1><div class="head-r"><div class="sub">seit ${fmtTime(ev.startedAt)} · bis ${limitFor(Date.now())}</div></div></div>`
     : `<div class="head"><h1 class="large">Skat</h1><div class="head-r"><div class="sub">Heute bis ${limitFor(Date.now())}</div></div></div>`;
   const days = spieltage();
-  const list = days.map((d) => `<button class="row chev" data-action="spieltag" data-arg="${esc(d.id)}"><div class="main">
+  const list = days.map((d) => `<button class="row chev${d.rounds[0].historic ? ' hist' : ''}" data-action="spieltag" data-arg="${esc(d.id)}"><div class="main">
       <div class="t">Spieltag ${dayLabel(d.rounds[0].startedAt)}${d.rounds[0].place ? ` · ${esc(d.rounds[0].place)}` : ''}${ev && d.id === ev.id ? ' <span class="tag">läuft</span>' : ''}</div>
       <div class="s">${d.rounds[0].historic ? 'vom Block' : `${d.rounds.length} ${d.rounds.length === 1 ? 'Runde' : 'Runden'}`} · ${euro(d.rounds.reduce((a, r) => a + Object.values(r.payments || {}).reduce((x, y) => x + y, 0), 0))}</div>
     </div></button>`).join('');
@@ -345,7 +345,7 @@ function renderRanking() {
     </div>` : '';
   const days = spieltage();
   const rounds = days.map((d) => `
-    <button class="row chev" data-action="spieltag" data-arg="${esc(d.id)}"><div class="main">
+    <button class="row chev${d.rounds[0].historic ? ' hist' : ''}" data-action="spieltag" data-arg="${esc(d.id)}"><div class="main">
       <div class="t">Spieltag ${dayLabel(d.rounds[0].startedAt)}${d.rounds[0].place ? ` · ${esc(d.rounds[0].place)}` : ''}</div>
       <div class="s">${d.rounds[0].historic ? 'vom Block' : `${d.rounds.length} ${d.rounds.length === 1 ? 'Runde' : 'Runden'}`} · ${euro(d.rounds.reduce((a, r) => a + Object.values(r.payments || {}).reduce((x, y) => x + y, 0), 0))}</div>
     </div></button>`).join('');
