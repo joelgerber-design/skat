@@ -1,7 +1,7 @@
-import { schottVotes, schottDecision } from './logic.js?v=52';
+import { schottVotes, schottDecision } from './logic.js?v=53';
 // Datenspeicher: Firebase Firestore (geteilt, live) oder localStorage (Demo ohne Konfiguration).
 // Beide liefern dieselbe Schnittstelle.
-import { firebaseConfig } from './config.js?v=52';
+import { firebaseConfig } from './config.js?v=53';
 
 const FB = 'https://www.gstatic.com/firebasejs/13.5.0/';
 
