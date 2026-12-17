@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, teamStats, heatLevel, displayText, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=76';
-import { createStore, RoundActiveError } from './store.js?v=76';
-import { RULES, RULES_INTRO } from './rules.js?v=76';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=76';
-const APP_VERSION = 76; // mit ./bump.sh hochzählen
+} from './logic.js?v=77';
+import { createStore, RoundActiveError } from './store.js?v=77';
+import { RULES, RULES_INTRO } from './rules.js?v=77';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=77';
+const APP_VERSION = 77; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -612,7 +612,7 @@ function renderKasse() {
       <div class="row"><span class="main t">Offen <span class="s">ohne Shots</span></span><span class="r">${euro(totalOpen)}</span></div>
       <div class="row"><span class="main t"><b>Summe</b> <span class="s">Kasse + offen</span></span><span class="r"><b style="color:var(--label)">${euro((stand?.cents || 0) + totalOpen)}</b></span></div>
       <div class="row"><span class="main t">Gesamtbetrag <span class="s">ohne Shots</span></span><span class="r">${euro(totalAll)}</span></div>
-      ${(() => { const d = (stand?.cents || 0) + totalOpen - totalAll; return `<div class="row"><div class="main"><div class="t">Differenz</div><div class="s">${d === 0 ? 'stimmt genau' : d > 0 ? 'Kasse etwas höher, das ist normal (z. B. früher bezahlte VL)' : 'In der Kasse fehlt Geld oder es ist nicht alles eingetragen'}</div></div><span class="r"><b style="color:${d < 0 ? 'var(--red)' : 'var(--label2)'}">${d > 0 ? '+' : ''}${euro(d)}</b></span></div>`; })()}
+      ${(() => { const d = (stand?.cents || 0) + totalOpen - totalAll; return `<div class="row"><div class="main"><div class="t">Differenz</div></div></div><span class="r"><b style="color:${d < 0 ? 'var(--red)' : 'var(--label2)'}">${d > 0 ? '+' : ''}${euro(d)}</b></span></div>`; })()}
     </div>
     <div class="section-h">Offen</div><div class="group">${rows}</div>
     <div class="group" style="margin-top:16px"><button class="row center" data-action="kassePay"><span class="t">💶 Zahlung eintragen</span></button></div>
