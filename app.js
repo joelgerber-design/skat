@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, heatLevel, displayText, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=55';
-import { createStore, RoundActiveError } from './store.js?v=55';
-import { RULES, RULES_INTRO } from './rules.js?v=55';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=55';
-const APP_VERSION = 55; // mit ./bump.sh hochzählen
+} from './logic.js?v=56';
+import { createStore, RoundActiveError } from './store.js?v=56';
+import { RULES, RULES_INTRO } from './rules.js?v=56';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=56';
+const APP_VERSION = 56; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -778,6 +778,7 @@ function openStartSheet() {
   if (S.round?.status === 'active') { toast('Es läuft schon eine Runde'); return; }
   const last = S.rounds[0];
   const f = { seats: [...(last?.seats || PLAYERS)], absent: '', firstDealer: '', showSeats: false, picked: false, ramschOnly: false };
+  f.order = [...f.seats]; // feste Reihenfolge der Auswahlknöpfe
   // Gleicher Spieltag: Sitzordnung bleibt, es gibt der, der in der letzten Runde als Nächstes dran gewesen wäre.
   const sameDay = last && S.state?.eveningId && last.eveningId === S.state.eveningId;
   const suggested = sameDay && S.round?.id === last.id ? S.calc?.next?.dealer : '';
@@ -791,19 +792,35 @@ function openStartSheet() {
       f.firstDealer = i < 0 ? '' : [0, 1, 2, 3].map((k) => f.seats[(i + k) % f.seats.length]).find((p) => active.includes(p)) || '';
     }
     if (!active.includes(f.firstDealer)) f.firstDealer = '';
+    // Wer gibt, steht in der Sitzordnung oben; die Reihenfolge im Uhrzeigersinn bleibt (Liste wird nur gedreht).
+    if (f.firstDealer) { const i = f.seats.indexOf(f.firstDealer); if (i > 0) f.seats = [...f.seats.slice(i), ...f.seats.slice(0, i)]; }
     openSheet(`${nav('Neue Runde', `<button class="navbtn bold" id="go" ${f.firstDealer ? '' : 'disabled'}>Starten</button>`)}
       <div class="lbl">Modus</div>${seg('modus', [['normal', 'Normal'], ['ramsch', 'Nur Ramsch']], f.ramschOnly ? 'ramsch' : 'normal')}
       <div class="lbl">Fehlt jemand?</div>
-      ${seg('absent', f.seats.map((p) => [p, esc(p)]), f.absent, 'big absent')}
+      ${seg('absent', f.order.map((p) => [p, esc(p)]), f.absent, 'big absent')}
       <div class="lbl">Wer gibt?</div>
-      ${seg('dealer', active.map((p) => [p, esc(p)]), f.firstDealer, 'big')}
+      ${seg('dealer', f.order.filter((p) => p !== f.absent).map((p) => [p, esc(p)]), f.firstDealer, 'big')}
       <p class="section-f">${suggested && !f.picked && f.firstDealer ? `${esc(f.firstDealer)} wäre als Nächstes dran gewesen. ` : ''}Grenze ${limitFor(Date.now())} (501 + ${new Date().getDate()}.)</p>
       <div class="lbl">Sitzordnung</div>
-      <div class="group">${f.seats.map((p, i) => `<div class="row"><span class="main t">${esc(p)}</span>${i > 0 ? `<button class="navbtn" data-up="${i}">nach oben</button>` : ''}</div>`).join('')}</div>
-      <p class="section-f">Im Uhrzeigersinn. Daraus ergibt sich, wer als Nächstes gibt.</p>`, (root) => {
+      <div class="group seats">${f.seats.map((p, i) => `<div class="row seat" data-i="${i}"><span class="main t">${esc(p)}${p === f.firstDealer ? ' <span class="s">gibt</span>' : ''}${p === f.absent ? ' <span class="s">fehlt</span>' : ''}</span><span class="grip" data-grip="${i}" aria-label="Ziehen">≡</span></div>`).join('')}</div>
+      <p class="section-f">Im Uhrzeigersinn, wer gibt steht oben. Zum Umsortieren am ≡ ziehen.</p>`, (root) => {
       bindCommon(root, f, draw);
-      root.querySelectorAll('[data-up]').forEach((b) => b.addEventListener('click', () => {
-        const i = +b.dataset.up; [f.seats[i - 1], f.seats[i]] = [f.seats[i], f.seats[i - 1]]; draw();
+      root.querySelectorAll('[data-grip]').forEach((g) => g.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); g.setPointerCapture(e.pointerId);
+        const from = +g.dataset.grip; const row = g.closest('.seat'); const h = row.offsetHeight; const y0 = e.clientY;
+        const rows = [...root.querySelectorAll('.seat')]; let to = from;
+        row.classList.add('dragging');
+        const move = (ev) => {
+          const dy = ev.clientY - y0; row.style.transform = `translateY(${dy}px)`;
+          to = Math.max(0, Math.min(rows.length - 1, from + Math.round(dy / h)));
+          rows.forEach((r, k) => { if (r === row) return; const sh = from < to && k > from && k <= to ? -h : from > to && k < from && k >= to ? h : 0; r.style.transform = sh ? `translateY(${sh}px)` : ''; });
+        };
+        const up = () => {
+          g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
+          if (to !== from) { const [x] = f.seats.splice(from, 1); f.seats.splice(to, 0, x); if (to === 0) { f.firstDealer = x; f.picked = true; } }
+          draw();
+        };
+        g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
       }));
       $('#go', root).addEventListener('click', async () => {
         const now = Date.now();
