@@ -206,8 +206,8 @@ export function describe(game) {
 }
 
 export const LOSS_GAME_CENTS = 50;   // Verlustspiel
-/** Verspätung: je angefangene 5 Minuten 1 €. */
-export const lateCents = (min) => Math.ceil(Math.max(0, Number(min) || 0) / 5) * 100;
+/** Verspätung: bis 5 Minuten 1 €, danach jede weitere Minute 1 € extra. */
+export const lateCents = (min) => { const m = Math.ceil(Number(min) || 0); return m <= 0 ? 0 : (1 + Math.max(0, m - 5)) * 100; };
 export const SCHOTT_CENTS = 1200;    // Shot (Strafe für Fehler)
 
 /** Verlorene eigene Spiele je Spieler (nur Alleinspieler, kein Ramsch/Eingepasst). */
@@ -272,37 +272,30 @@ export function blockReport({ round, rounds, schott = [], season, now = Date.now
   const upto = rounds.filter((r) => r.status !== 'active' && r.startedAt <= round.startedAt);
   const evening = upto.filter((r) => r.status === 'finished' && round.eveningId && r.eveningId === round.eveningId);
   const st = standings({ rounds: upto, schott, season, now });
-  const legacy = seasonHasOpening(season, now) ? (season?.legacy || {}) : {};
-  const ev = {}; const evLoss = {};
-  for (const r of evening) {
-    for (const [p, v] of Object.entries(r.payments || {})) ev[p] = (ev[p] || 0) + v;
-  }
-  for (const r of upto.filter((x) => round.eveningId && x.eveningId === round.eveningId)) {
-    for (const [p, n] of Object.entries(r.lossGames || {})) evLoss[p] = (evLoss[p] || 0) + n * LOSS_GAME_CENTS;
-  }
-  const showRound = evening.length > 1;
   const pay = round.payments || {};
-  const cols = [['', 5, 'l'], ...(showRound ? [['Runde', 6]] : []), ['Tag', 6], ['VL', 5], ['Stand', 8]];
+  const vl = Object.fromEntries(Object.entries(round.lossGames || {}).map(([p, n]) => [p, n * LOSS_GAME_CENTS])); // nur diese Runde
+  // Schmal halten (27 Zeichen), damit WhatsApp auf dem iPhone nicht umbricht.
+  const cols = [['', 5, 'l'], ['Runde', 6], ['VL', 5], ['Stand', 8]];
   const line = (vals) => vals.map((v, i) => (cols[i][2] === 'l' ? String(v).padEnd(cols[i][1]) : String(v).padStart(cols[i][1]))).join(' ').trimEnd();
   const sum = (o) => BLOCK_ORDER.reduce((a, p) => a + (o[p] || 0), 0);
   const stand = Object.fromEntries(BLOCK_ORDER.map((p) => [p, st[p]?.points || 0]));
-  const vlAll = BLOCK_ORDER.reduce((a, p) => a + (st[p]?.lossCents || 0), 0);
-  const legacySum = Object.values(legacy).reduce((a, b) => a + b, 0);
+  const legacy = seasonHasOpening(season, now) ? (season?.legacy || {}) : {};
+  const legacySum = Object.values(legacy).reduce((a, b) => a + b, 0); // Summe wie auf Peters Block inkl. Altlasten
   const d = new Date(round.endedAt || round.startedAt);
   const date = d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
-  const rows = BLOCK_ORDER.map((p) => line([p, ...(showRound ? [num(pay[p] || 0)] : []), num(ev[p] || 0), evLoss[p] ? num(evLoss[p]) : '-', num(stand[p])]));
-  const total = line(['Summe', ...(showRound ? [num(sum(pay))] : []), num(sum(ev)), num(sum(evLoss)), num(sum(stand) + legacySum)]);
+  const table = [
+    line(cols.map((c) => c[0])),
+    ...BLOCK_ORDER.map((p) => line([p, num(pay[p] || 0), vl[p] ? num(vl[p]) : '-', num(stand[p])])),
+    '-'.repeat(27),
+    line(['Summe', num(sum(pay)), num(sum(vl)), num(sum(stand) + legacySum)]),
+  ];
+  const tag = {}; for (const r of evening) for (const [p, v] of Object.entries(r.payments || {})) tag[p] = (tag[p] || 0) + v;
   const losers = (round.losers || []).join(' & ');
   return [
     `🃏 *Skat* · ${date}`,
-    `Runde ${round.roundNo || 1}: ${losers} verliert (Grenze ${round.limit})${round.jungfrauen?.length ? ` · Jungfrau ${round.jungfrauen.join(' & ')}` : ''}`,
-    '```',
-    line(cols.map((c) => c[0])),
-    ...rows,
-    '-'.repeat(line(cols.map((c) => c[0])).length),
-    total,
-    '```',
-    `VL gesamt: ${num(vlAll)} €${legacySum ? ` · Summe inkl. Altlasten ${num(legacySum)}` : ''}`,
+    `*Runde ${round.roundNo || 1}:* ${losers} verliert (bis ${round.limit})${round.jungfrauen?.length ? `, Jungfrau ${round.jungfrauen.join(' & ')}` : ''}`,
+    '```' + table.join('\n') + '```',
+    ...(evening.length > 1 ? [`Spieltag (${evening.length} Runden): ${BLOCK_ORDER.map((p) => `${p} ${num(tag[p] || 0)}`).join(', ')}`] : []),
   ].join('\n');
 }
 

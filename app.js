@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, heatLevel, lateCents,
-} from './logic.js?v=42';
-import { createStore, RoundActiveError } from './store.js?v=42';
-import { RULES, RULES_INTRO } from './rules.js?v=42';
-import { abortPasswordHash, kassePasswordHash } from './config.js?v=42';
-const APP_VERSION = 42; // mit ./bump.sh hochzählen
+} from './logic.js?v=43';
+import { createStore, RoundActiveError } from './store.js?v=43';
+import { RULES, RULES_INTRO } from './rules.js?v=43';
+import { abortPasswordHash, kassePasswordHash } from './config.js?v=43';
+const APP_VERSION = 43; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -426,7 +426,7 @@ function openSchottSheet() {
       openSheet(`${head}
         <div class="group" style="margin-top:16px"><label class="row"><span class="main t">Minuten</span><input class="field" id="minutes" type="number" inputmode="numeric" placeholder="0" value="${esc(f.minutes)}"></label>
         <div class="row"><span class="main t">Betrag</span><span class="r" id="lateAmt">${euro(lateCents(f.minutes))}</span></div></div>
-        <p class="section-f">Je angefangene 5 Minuten 1 €. Abstimmung wie bei Shots: ${esc(names(required))}. Die Mehrheit entscheidet, die Stimme des Betroffenen zählt nur 80 %.</p>`, (root) => {
+        <p class="section-f">Bis 5 Minuten 1 €, danach jede weitere Minute 1 € extra. Abstimmung wie bei Shots: ${esc(names(required))}. Die Mehrheit entscheidet, die Stimme des Betroffenen zählt nur 80 %.</p>`, (root) => {
         bindCommon(root, f, draw);
         const mi = $('#minutes', root);
         mi.addEventListener('input', () => { f.minutes = mi.value; $('#lateAmt', root).textContent = euro(lateCents(f.minutes)); $('#go', root).disabled = !(f.player && Number(f.minutes) > 0); });

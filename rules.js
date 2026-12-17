@@ -91,9 +91,9 @@ export const RULES = [
       { t: 'Alle Shotrunden werden in der App eingetragen und von den Anwesenden bestätigt (Mehrheit der Anwesenden; die Stimme des Betroffenen zählt nur 80 %, bei 2:2 zahlt er also).' },
     ] },
     { h: 'Verspätungen', items: [
-      { t: 'Zu spät kommen kostet je angefangene 5 Minuten 1 €.', c: [
-        { t: '1 Minute Verspätung: 1 €.' },
-        { t: '6 Minuten Verspätung: 2 €.' },
+      { t: 'Zu spät kommen kostet bis 5 Minuten 1 €, danach jede weitere Minute 1 € extra.', c: [
+        { t: '1 bis 5 Minuten Verspätung: 1 €.' },
+        { t: '6 Minuten Verspätung: 2 €, 7 Minuten: 3 €, 10 Minuten: 6 €.' },
       ] },
     ] },
   ] },
