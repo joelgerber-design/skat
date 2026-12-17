@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, teamStats, heatLevel, displayText, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=75';
-import { createStore, RoundActiveError } from './store.js?v=75';
-import { RULES, RULES_INTRO } from './rules.js?v=75';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=75';
-const APP_VERSION = 75; // mit ./bump.sh hochzählen
+} from './logic.js?v=76';
+import { createStore, RoundActiveError } from './store.js?v=76';
+import { RULES, RULES_INTRO } from './rules.js?v=76';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=76';
+const APP_VERSION = 76; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -162,7 +162,7 @@ function render() {
   if (!store) return;
   const v = $('#view'); const dock = $('#dock');
   let html = ''; let dockHtml = '';
-  const tab = ['rangliste', 'detail', 'player', 'kasse'].includes(S.page) || (S.page === 'spieltag' && S.spieltagFrom === 'rangliste') ? 'rangliste' : ['statistik', 'regeln'].includes(S.page) ? S.page : 'runde';
+  const tab = S.page === 'kasse' ? 'kasse' : ['rangliste', 'detail', 'player', 'shotplayer'].includes(S.page) || (S.page === 'spieltag' && S.spieltagFrom === 'rangliste') ? 'rangliste' : ['statistik', 'regeln'].includes(S.page) ? S.page : 'runde';
   document.querySelectorAll('.tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
   if (S.page === 'rangliste') html = renderRanking();
   else if (S.page === 'statistik') html = renderStats();
@@ -376,7 +376,6 @@ function renderRanking() {
       <div class="section-h">Bezahlte Shots</div><div class="group">${paidShots.slice(0, S.allPaid ? undefined : 3).map((e) => `<div class="row${e.storno ? ' struck' : ''}"><div class="main">
         <div class="t">${esc(e.player)} · ${e.count} ${e.count === 1 ? 'Shot' : 'Shots'}${e.how === 'altlast' ? ' · in Altlasten' : ''}</div><div class="s">${fmtDate(e.ts)} ${fmtTime(e.ts)} · eingetragen von ${esc(e.by?.by || '?')}${e.storno ? ' · storniert' : ''}</div></div>
         <div class="r">${euro(e.cents || 0)}</div></div>`).join('') || '<div class="row"><span class="main s">Noch keine</span></div>'}${paidShots.length > 3 ? `<button class="row" data-action="allPaid"><span class="main t" style="color:var(--tint)">${S.allPaid ? 'Weniger anzeigen' : `Alle ${paidShots.length} anzeigen`}</span></button>` : ''}</div>` : ''}
-    ${mode === 'schott' || mode === 'spaet' ? '' : `<div class="group" style="margin-top:22px"><button class="row chev" data-action="kasse"><span class="main t">💶 Kasse</span><span class="r">offen ${euro(Object.values(kasseSummary()).reduce((x, k) => x + Math.max(0, k.open), 0))}</span></button></div>`}
     ${mode !== 'gesamt' ? '' : `<div class="section-h">Season</div>
     <div class="group"><label class="row setting"><span class="t">Season endet am</span>
       <input class="field date" type="date" id="seasonEnd" value="${S.season?.endsAt && Date.now() < S.season.endsAt ? new Date(S.season.endsAt).toISOString().slice(0, 10) : ''}"></label></div>
@@ -606,13 +605,13 @@ function renderKasse() {
       <div class="s">${fmtDate(e.ts)} ${fmtTime(e.ts)} · ${esc(e.by?.by || '?')}${e.note ? ` · ${esc(e.note)}` : ''}${e.storno ? ' · storniert' : ''}</div></div>
       <div class="r">${e.type === 'stand' ? '= ' : '+'}${euro(e.cents || 0)}</div>
       ${ok && !e.storno ? `<button class="navbtn" style="color:var(--red);margin-left:10px" data-action="kasseStorno" data-arg="${esc(e.id)}">Storno</button>` : ''}</div>`).join('');
-  return `<div class="navbar"><button class="navbtn" data-action="history">‹ Rangliste</button></div>
+  return `<div class="navbar"></div>
     <h1 class="large">Kasse</h1><p class="sub">${seasonLabel()} · eingezahlt ${euro(totalPaid)}</p>
     <div class="group">
       <button class="row chev" data-action="kasseStand"><div class="main"><div class="t">Kassenstand</div><div class="s">${base ? `gesetzt ${fmtDate(base.ts)} ${new Date(base.ts).getFullYear()}${inflow ? ` + ${euro(inflow)} Einzahlungen` : ''}` : inflow ? 'aus Einzahlungen' : 'noch nicht eingetragen'}</div></div><span class="r">${euro(stand?.cents || 0)}</span></button>
       <div class="row"><span class="main t">Offen <span class="s">ohne Shots</span></span><span class="r">${euro(totalOpen)}</span></div>
       <div class="row"><span class="main t"><b>Summe</b> <span class="s">Kasse + offen</span></span><span class="r"><b style="color:var(--label)">${euro((stand?.cents || 0) + totalOpen)}</b></span></div>
-      <div class="row"><span class="main t">Gesamtbetrag <span class="s">alles angefallene, ohne Shots</span></span><span class="r">${euro(totalAll)}</span></div>
+      <div class="row"><span class="main t">Gesamtbetrag <span class="s">ohne Shots</span></span><span class="r">${euro(totalAll)}</span></div>
       ${(() => { const d = (stand?.cents || 0) + totalOpen - totalAll; return `<div class="row"><div class="main"><div class="t">Differenz</div><div class="s">${d === 0 ? 'stimmt genau' : d > 0 ? 'Kasse etwas höher, das ist normal (z. B. früher bezahlte VL)' : 'In der Kasse fehlt Geld oder es ist nicht alles eingetragen'}</div></div><span class="r"><b style="color:${d < 0 ? 'var(--red)' : 'var(--label2)'}">${d > 0 ? '+' : ''}${euro(d)}</b></span></div>`; })()}
     </div>
     <div class="section-h">Offen</div><div class="group">${rows}</div>
