@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, heatLevel, lateCents,
-} from './logic.js?v=48';
-import { createStore, RoundActiveError } from './store.js?v=48';
-import { RULES, RULES_INTRO } from './rules.js?v=48';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=48';
-const APP_VERSION = 48; // mit ./bump.sh hochzählen
+} from './logic.js?v=49';
+import { createStore, RoundActiveError } from './store.js?v=49';
+import { RULES, RULES_INTRO } from './rules.js?v=49';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=49';
+const APP_VERSION = 49; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -625,7 +625,7 @@ function renderStats() {
   const bars = list.map((s) => `<div class="row"><span class="main t">${esc(s.player)}</span>
       <div class="stat-bar"><i style="width:${total ? (s.declared / Math.max(...list.map((x) => x.declared))) * 100 : 0}%"></i><i class="won" style="width:${total ? (s.won / Math.max(...list.map((x) => x.declared))) * 100 : 0}%"></i></div>
       <span class="r">${s.won}/${s.declared}</span></div>`).join('');
-  return `<div class="navbar"></div><h1 class="large">Statistik</h1><p class="sub">${seasonLabel()} · nur Spiele in der App${loading ? ' · lädt…' : ''}</p>
+  return `<div class="navbar"></div><h1 class="large">Statistik</h1><p class="sub">${seasonLabel()} · Spiele in der App seit 16.12.2026${loading ? ' · lädt…' : ''}</p>
     <div class="section-h">Gewonnen / selbst gespielt</div><div class="group">${bars}</div>
     <p class="section-f">Dunkel = gewonnen, hell = selbst gespielt.</p>
     ${list.map(card).join('')}`;
