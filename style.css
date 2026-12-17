@@ -228,3 +228,13 @@ a.row { text-decoration: none; }
 .stat-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(52,199,89,.3); border-radius: 5px; }
 .stat-bar i.won { background: var(--tint-bg); }
 .group .row .r .s { font-size: 13px; color: var(--label2); margin-left: 4px; }
+
+/* Regelwerk */
+.search input { width: 100%; font: inherit; font-size: 17px; border: 0; border-radius: 10px; padding: 9px 12px; background: var(--fill); color: var(--label); margin-top: 8px; -webkit-appearance: none; }
+.rules-g { padding: 4px 16px 10px; }
+.rule-lead { font-size: 14px; color: var(--label2); margin: 10px 0 2px; }
+.rule-sub { font-size: 15px; font-weight: 600; margin: 12px 0 4px; }
+ul.rules { margin: 0; padding-left: 18px; }
+ul.rules ul { padding-left: 18px; margin: 4px 0; }
+ul.rules li { font-size: 15px; line-height: 1.4; margin: 5px 0; }
+mark { background: rgba(255,204,0,.45); color: inherit; border-radius: 3px; padding: 0 1px; }

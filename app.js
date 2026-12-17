@@ -1,10 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, SCHOTT_TIEBREAK, playerStats, heatLevel,
-} from './logic.js?v=40';
-import { createStore, RoundActiveError } from './store.js?v=40';
-import { abortPasswordHash } from './config.js?v=40';
-const APP_VERSION = 40; // mit ./bump.sh hochzählen
+} from './logic.js?v=41';
+import { createStore, RoundActiveError } from './store.js?v=41';
+import { RULES, RULES_INTRO } from './rules.js?v=41';
+import { abortPasswordHash } from './config.js?v=41';
+const APP_VERSION = 41; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -120,6 +121,9 @@ async function main() {
     detailUnsub.forEach((u) => u()); S.page = b.dataset.tab; render(); scrollTo(0, 0);
   }));
   $('#sheet').addEventListener('click', (e) => { if (e.target.dataset.close !== undefined) closeSheet(); });
+  document.addEventListener('input', (e) => {
+    if (e.target.id === 'rulesSearch') { rulesQuery = e.target.value; $('#rulesBody').innerHTML = rulesBody(rulesQuery); $('#rulesIntro').style.display = rulesQuery ? 'none' : ''; }
+  });
   document.addEventListener('change', async (e) => {
     const t = e.target.closest('[data-inc]'); if (t) { S[t.dataset.inc] = t.checked; render(); }
     if (e.target.id === 'seasonEnd') {
@@ -143,10 +147,11 @@ function render() {
   if (!store) return;
   const v = $('#view'); const dock = $('#dock');
   let html = ''; let dockHtml = '';
-  const tab = ['rangliste', 'detail', 'player'].includes(S.page) ? 'rangliste' : S.page === 'statistik' ? 'statistik' : 'runde';
+  const tab = ['rangliste', 'detail', 'player'].includes(S.page) ? 'rangliste' : ['statistik', 'regeln'].includes(S.page) ? S.page : 'runde';
   document.querySelectorAll('.tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
   if (S.page === 'rangliste') html = renderRanking();
   else if (S.page === 'statistik') html = renderStats();
+  else if (S.page === 'regeln') html = renderRules();
   else if (S.page === 'detail') html = renderDetail();
   else if (S.page === 'player') html = renderPlayer();
   else {
@@ -438,6 +443,32 @@ function renderDetail() {
 }
 
 let detailUnsub = [];
+// --- Regelwerk mit Suche
+let rulesQuery = '';
+function rulesBody(q) {
+  const norm = (x) => x.toLowerCase();
+  const nq = norm(q.trim());
+  const mark = (t) => { const e = esc(t); if (!nq) return e; const re = new RegExp(nq.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'); return e.replace(re, (m) => `<mark>${m}</mark>`); };
+  const hit = (n) => !nq || norm(n.t).includes(nq) || (n.c || []).some(hit);
+  const item = (n) => `<li>${mark(n.t)}${n.c ? `<ul>${(nq && !norm(n.t).includes(nq) ? n.c.filter(hit) : n.c).map(item).join('')}</ul>` : ''}</li>`;
+  let out = ''; let count = 0;
+  for (const sec of RULES) {
+    const secHit = nq && norm(sec.h).includes(nq);
+    const parts = sec.parts.map((p) => {
+      const items = secHit || (nq && norm(p.h).includes(nq)) ? p.items : p.items.filter(hit);
+      count += items.length;
+      return items.length ? `<div class="rule-sub">${mark(p.h)}</div><ul class="rules">${items.map(item).join('')}</ul>` : '';
+    }).join('');
+    if (parts) out += `<div class="section-h">${mark(sec.h)}</div><div class="group rules-g">${sec.lead && !nq ? `<p class="rule-lead">${esc(sec.lead)}</p>` : ''}${parts}</div>`;
+  }
+  return nq && !count ? `<p class="section-f">Nichts gefunden zu „${esc(q)}“.</p>` : out;
+}
+function renderRules() {
+  return `<div class="navbar"></div><h1 class="large">Regelwerk</h1>
+    <div class="search"><input id="rulesSearch" type="search" placeholder="Suchen, z. B. Kontra, Boden, Verspätung" value="${esc(rulesQuery)}" autocomplete="off"></div>
+    <p class="section-f" id="rulesIntro" style="margin-top:12px${rulesQuery ? ';display:none' : ''}">${esc(RULES_INTRO)}</p>
+    <div id="rulesBody">${rulesBody(rulesQuery)}</div>`;
+}
 // --- Statistik: lädt die Spiele aller Runden der Season
 const statGames = {}; const statSubs = {};
 function renderStats() {
