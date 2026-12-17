@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, teamStats, heatLevel, displayText, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=81';
-import { createStore, RoundActiveError } from './store.js?v=81';
-import { RULES, RULES_INTRO } from './rules.js?v=81';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=81';
-const APP_VERSION = 81; // mit ./bump.sh hochzählen
+} from './logic.js?v=82';
+import { createStore, RoundActiveError } from './store.js?v=82';
+import { RULES, RULES_INTRO } from './rules.js?v=82';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=82';
+const APP_VERSION = 82; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -757,18 +757,29 @@ function renderStats() {
   const pct = (x) => `${Math.round(x * 100)} %`;
   const total = list.reduce((a, s) => a + s.declared, 0);
   const xy = (label, x, y) => `<div class="row"><span class="main t">${label}</span><span class="r">${x}× <span class="s">von ${y}${y ? ` (${pct(x / y)})` : ''}</span></span></div>`;
-  const card = (s) => `<div class="section-h">${esc(s.player)}</div><div class="group">
-      <div class="row"><span class="main t">Spielt selbst</span><span class="r">${s.declared}× <span class="s">von ${s.played} (${pct(s.declareRate)})</span></span></div>
+  const avg = (x, n) => (n ? Math.round(x / n) : '–');
+  const card = (s) => `<div class="section-h">${esc(s.player)}</div>
+    <div class="group">
+      <button class="row chev" data-action="favs" data-arg="${esc(s.player)}"><span class="main t"><b>Eigene Spiele</b></span><span class="r">${s.declared}× <span class="s">von ${s.played}${s.played ? ` (${pct(s.declareRate)})` : ''}</span></span></button>
       <div class="row"><span class="main t">Gewinnt</span><span class="r">${s.won}× <span class="s">${s.declared ? pct(s.winRate) : '–'}</span></span></div>
-      <div class="row"><span class="main t">Ø Spielwert <span class="s">inkl. Bock/Kontra</span></span><span class="r">${s.declared ? Math.round(s.avgValue) : '–'}</span></div>
+      <div class="row"><span class="main t">Ø Spielwert</span><span class="r">${s.declared ? Math.round(s.avgValue) : '–'}</span></div>
+      <div class="row"><span class="main t">Ø Punkte kassiert</span><span class="r">${avg(s.ownPts, s.declared)}</span></div>
       <div class="row"><span class="main t">Bestes Spiel</span><span class="r">${s.bestGame ? `${s.best} <span class="s">${esc(describe(s.bestGame))}</span>` : '–'}</span></div>
-      ${s.favType ? `<button class="row chev" data-action="favs" data-arg="${esc(s.player)}"><span class="main t">Lieblingsspiel</span><span class="r">${SUITS[s.favType].symbol} ${SUITS[s.favType].label} <span class="s">${s.types[s.favType]}× von ${s.declared} (${pct(s.types[s.favType] / s.declared)})</span></span></button>` : ''}
-      ${xy('Gewinnt Gegenspiele', s.oppWon, s.oppPlayed)}
-      ${xy('Ramsch verloren', s.ramschLost, s.ramschPlayed)}
+      ${s.favType ? `<div class="row"><span class="main t">Lieblingsspiel</span><span class="r">${SUITS[s.favType].symbol} ${SUITS[s.favType].label} <span class="s">${s.types[s.favType]}× (${pct(s.types[s.favType] / s.declared)})</span></span></div>` : ''}
+    </div>
+    <div class="group" style="margin-top:12px">
+      <button class="row chev" data-action="opps" data-arg="${esc(s.player)}"><span class="main t"><b>Gegenspiele</b></span><span class="r">${s.oppPlayed}× <span class="s">von ${s.played}${s.played ? ` (${pct(s.oppPlayed / s.played)})` : ''}</span></span></button>
+      ${xy('Gewinnt', s.oppWon, s.oppPlayed)}
+      <div class="row"><span class="main t">Ø Spielwert</span><span class="r">${avg(s.oppValueSum, s.oppPlayed)}</span></div>
+      <div class="row"><span class="main t">Ø Punkte kassiert</span><span class="r">${avg(s.oppPts, s.oppPlayed)}</span></div>
+    </div>
+    <div class="group" style="margin-top:12px">
+      <div class="row"><span class="main t"><b>Allgemein</b></span></div>
       ${xy('Spieltage gewonnen', dayWon[s.player] || 0, dayPlayed[s.player] || 0)}
       ${xy('Spieltage verloren', dayLost[s.player] || 0, dayPlayed[s.player] || 0)}
       ${xy('Runden gewonnen', s.roundsWon, s.rounds)}
       ${xy('Runden verloren', s.roundsLost, s.rounds)}
+      ${xy('Ramsch verloren', s.ramschLost, s.ramschPlayed)}
     </div>`;
   // Spieltag gewonnen = niedrigster, verloren = höchster Betrag; wer den ganzen Tag fehlte (Durchschnitt), zählt nicht
   const dayWon = {}; const dayLost = {}; const dayPlayed = {}; const days = spieltage();
@@ -789,6 +800,7 @@ function renderStats() {
 const actions = {
   start: openStartSheet,
   favs: (p) => openFavSheet(p),
+  opps: (p) => openOppSheet(p),
   exp: (k) => { S.exp = { ...(S.exp || {}), [k]: !S.exp?.[k] }; render(); },
   allPaid: () => { S.allPaid = !S.allPaid; render(); },
   shotPlayer: (p) => { S.player = p; S.page = 'shotplayer'; render(); scrollTo(0, 0); },
@@ -1153,6 +1165,20 @@ function openFavSheet(p) {
         <div class="row subrow"><span class="main t sublbl">davon gewonnen</span><span class="r">${w}× <span class="s">von ${n}${n ? ` (${pct(w / n)})` : ''}</span></span></div>`; }).join('')}</div>
     <div class="lbl">Buben <span style="text-transform:none">(ohne Null)</span></div><div class="group">${row('Mit', s.mit, s.mitSum)}${row('Ohne', s.ohne, s.ohneSum)}</div>
     ${table}`, (root) => root.querySelector('[data-close]').addEventListener('click', closeSheet));
+}
+
+// Gegenspiele antippen: gegen welche Spielarten, gegen wen, mit welchem Partner
+function openOppSheet(p) {
+  const s = lastStats[p]; if (!s) return;
+  const pct = (x) => `${Math.round(x * 100)} %`;
+  const line = (label, v) => { const [n, w] = v || [0, 0]; return `<div class="row"><span class="main t">${label}</span><span class="r">${n}× <span class="s">${n ? `gewonnen ${w} (${pct(w / n)})` : '–'}</span></span></div>`; };
+  const types = ['kreuz', 'pik', 'herz', 'karo', 'grand', 'null'].map((t) => line(`${SUITS[t].symbol} ${SUITS[t].label}`, s.oppTypes[t])).join('');
+  const others = PLAYERS.filter((x) => x !== p);
+  openSheet(`<div class="navbar"><span></span><h3>${esc(p)}</h3><button class="navbtn bold" data-close>Fertig</button></div>
+    <div class="lbl">Gegen Spielarten · ${s.oppPlayed} Gegenspiele</div><div class="group">${types}</div>
+    <div class="lbl">Gegen wen</div><div class="group">${others.map((x) => line(esc(x), s.oppVs[x])).join('')}</div>
+    <div class="lbl">Mit wem zusammen</div><div class="group">${others.map((x) => line(esc(x), s.oppPartner[x])).join('')}</div>
+    <p class="section-f">„Gewonnen“ heißt: Der Alleinspieler hat verloren. Ramsch zählt nicht mit.</p>`, (root) => root.querySelector('[data-close]').addEventListener('click', closeSheet));
 }
 
 function openLogSheet() {

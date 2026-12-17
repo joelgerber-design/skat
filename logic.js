@@ -326,7 +326,7 @@ export function schottDecision(voters, votes, affected) {
 export function playerStats(roundsWithGames, players = PLAYERS) {
   const st = Object.fromEntries(players.map((p) => [p, { player: p, played: 0, declared: 0, won: 0, lost: 0, valueSum: 0, best: 0, bestGame: null,
     types: {}, ramschPlayed: 0, ramschLost: 0, rounds: 0, roundsLost: 0, roundsWon: 0, jungfrau: 0,
-    mit: 0, mitSum: 0, ohne: 0, ohneSum: 0, oppPlayed: 0, oppWon: 0,
+    mit: 0, mitSum: 0, ohne: 0, ohneSum: 0, oppPlayed: 0, oppWon: 0, ownPts: 0, oppPts: 0, oppValueSum: 0, oppTypes: {}, oppPartner: {}, oppVs: {},
     flags: { hand: [0, 0], schneider: [0, 0], schwarz: [0, 0] } }]));
   for (const r of roundsWithGames) {
     if (r.status === 'aborted') continue;
@@ -343,7 +343,16 @@ export function playerStats(roundsWithGames, players = PLAYERS) {
         if (g.won && v > s.best) { s.best = v; s.bestGame = g; }
       }
       if (g.kind === 'ramsch' && g.loser && st[g.loser]) st[g.loser].ramschLost += 1;
-      if (g.kind === 'spiel') for (const p of row.playing) if (p !== g.declarer && st[p]) { st[p].oppPlayed += 1; if (!g.won) st[p].oppWon += 1; }
+      if (g.kind === 'spiel') {
+        if (st[g.declarer]) st[g.declarer].ownPts += row.deltas[g.declarer] || 0;
+        const opp = row.playing.filter((p) => p !== g.declarer);
+        const inc = (o, k) => { o[k] ||= [0, 0]; o[k][0] += 1; if (!g.won) o[k][1] += 1; };
+        for (const p of opp) if (st[p]) {
+          const s = st[p]; s.oppPlayed += 1; if (!g.won) s.oppWon += 1;
+          s.oppPts += row.deltas[p] || 0; s.oppValueSum += row.value * row.mult;
+          inc(s.oppTypes, g.type); inc(s.oppVs, g.declarer); for (const q of opp) if (q !== p) inc(s.oppPartner, q);
+        }
+      }
     }
     if (r.status === 'finished') {
       // Runde gewonnen = niedrigster Stand am Rundenende (Fehlender zählt nicht)
