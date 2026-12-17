@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, heatLevel, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=50';
-import { createStore, RoundActiveError } from './store.js?v=50';
-import { RULES, RULES_INTRO } from './rules.js?v=50';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=50';
-const APP_VERSION = 50; // mit ./bump.sh hochzählen
+} from './logic.js?v=51';
+import { createStore, RoundActiveError } from './store.js?v=51';
+import { RULES, RULES_INTRO } from './rules.js?v=51';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=51';
+const APP_VERSION = 51; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -660,14 +660,14 @@ function renderStats() {
       <div class="row"><span class="main t">Bestes Spiel</span><span class="r">${s.bestGame ? `${s.best} <span class="s">${esc(describe(s.bestGame))}</span>` : '–'}</span></div>
       ${s.favType ? `<div class="row"><span class="main t">Lieblingsspiel</span><span class="r">${SUITS[s.favType].symbol} ${SUITS[s.favType].label} <span class="s">${s.types[s.favType]}×</span></span></div>` : ''}
       <div class="row"><span class="main t">Ramsch verloren</span><span class="r">${s.ramschLost}× <span class="s">von ${s.ramschPlayed}</span></span></div>
+      <div class="row"><span class="main t">Spieltage verloren</span><span class="r">${dayLost[s.player] || 0}× <span class="s">von ${days.length}</span></span></div>
       <div class="row"><span class="main t">Runden verloren</span><span class="r">${s.roundsLost}× <span class="s">von ${s.rounds}</span></span></div>
     </div>`;
-  const bars = list.map((s) => `<div class="row"><span class="main t">${esc(s.player)}</span>
-      <div class="stat-bar"><i style="width:${total ? (s.declared / Math.max(...list.map((x) => x.declared))) * 100 : 0}%"></i><i class="won" style="width:${total ? (s.won / Math.max(...list.map((x) => x.declared))) * 100 : 0}%"></i></div>
-      <span class="r">${s.won}/${s.declared}</span></div>`).join('');
+  // Spieltag verloren = höchster Betrag des Spieltags
+  const dayLost = {}; const days = spieltage();
+  for (const d of days) { const t = {}; for (const r of d.rounds) for (const [p, v] of Object.entries(r.payments || {})) t[p] = (t[p] || 0) + v;
+    const max = Math.max(...Object.values(t)); for (const p of Object.keys(t)) if (t[p] === max) dayLost[p] = (dayLost[p] || 0) + 1; }
   return `<div class="navbar"></div><h1 class="large">Statistik</h1><p class="sub">${seasonLabel()} · Spiele in der App seit 16.12.2026${loading ? ' · lädt…' : ''}</p>
-    <div class="section-h">Gewonnen / selbst gespielt</div><div class="group">${bars}</div>
-    <p class="section-f">Dunkel = gewonnen, hell = selbst gespielt.</p>
     ${list.map(card).join('')}`;
 }
 const actions = {
