@@ -245,3 +245,4 @@ table.block.day { font-size: 12px; table-layout: auto; }
 .block.day td { padding: 8px 3px; color: var(--label); white-space: nowrap; }
 .block.day td.nm { text-align: left; padding-left: 10px; font-weight: 600; border-left: 0; }
 .block.day tr.sum td { color: var(--label2); border-bottom: 0; }
+.tag:not(.bock):not(.lost) { background: var(--fill); color: var(--label2); }

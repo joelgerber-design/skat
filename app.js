@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, heatLevel, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=51';
-import { createStore, RoundActiveError } from './store.js?v=51';
-import { RULES, RULES_INTRO } from './rules.js?v=51';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=51';
-const APP_VERSION = 51; // mit ./bump.sh hochzählen
+} from './logic.js?v=52';
+import { createStore, RoundActiveError } from './store.js?v=52';
+import { RULES, RULES_INTRO } from './rules.js?v=52';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=52';
+const APP_VERSION = 52; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -263,18 +263,19 @@ function renderEvening(eveningId, compact = false) {
 }
 
 function renderIdle() {
-  const r = S.round; const ev = S.state?.eveningId ? S.evening : null;
-  if (ev) {
-    return `<div class="head"><h1 class="large">Spieltag</h1><div class="head-r"><div class="sub">seit ${fmtTime(ev.startedAt)} · bis ${limitFor(Date.now())}</div></div></div>
-      ${demoNote()}
-      ${r && r.eveningId === ev.id ? renderResult(r) : ''}
-      ${renderEvening(ev.id)}
-      <div class="group" style="margin-top:22px"><button class="row center" data-action="endEvening"><span class="t" style="color:var(--red)">Spieltag beenden</span></button></div>
-      <p class="section-f">Danach startet die nächste Runde einen neuen Spieltag.</p>`;
-  }
-  const hdr = `<div class="head"><h1 class="large">Skat</h1><div class="head-r"><div class="sub">Heute bis ${limitFor(Date.now())}</div></div></div>${demoNote()}`;
-  if (!r) return hdr + '<div class="empty"><div class="icon">♣</div><p>Noch kein Spieltag.<br>Gut Blatt!</p></div>';
-  return hdr + renderResult(r) + (r.eveningId ? renderEvening(r.eveningId) : '');
+  const ev = S.state?.eveningId ? S.evening : null;
+  const hdr = ev
+    ? `<div class="head"><h1 class="large">Spieltag</h1><div class="head-r"><div class="sub">seit ${fmtTime(ev.startedAt)} · bis ${limitFor(Date.now())}</div></div></div>`
+    : `<div class="head"><h1 class="large">Skat</h1><div class="head-r"><div class="sub">Heute bis ${limitFor(Date.now())}</div></div></div>`;
+  const days = spieltage();
+  const list = days.map((d) => `<button class="row chev" data-action="spieltag" data-arg="${esc(d.id)}"><div class="main">
+      <div class="t">Spieltag ${dayLabel(d.rounds[0].startedAt)}${ev && d.id === ev.id ? ' <span class="tag">läuft</span>' : ''}</div>
+      <div class="s">${d.rounds.length} ${d.rounds.length === 1 ? 'Runde' : 'Runden'} · ${euro(d.rounds.reduce((a, r) => a + Object.values(r.payments || {}).reduce((x, y) => x + y, 0), 0))}</div>
+    </div></button>`).join('');
+  return hdr + demoNote()
+    + (list ? `<div class="section-h">Spieltage</div><div class="group">${list}</div>` : '<div class="empty"><div class="icon">♣</div><p>Noch kein Spieltag.<br>Gut Blatt!</p></div>')
+    + (ev ? `<div class="group" style="margin-top:22px"><button class="row center" data-action="endEvening"><span class="t" style="color:var(--red)">Spieltag beenden</span></button></div>
+      <p class="section-f">Danach startet die nächste Runde einen neuen Spieltag.</p>` : '');
 }
 
 function renderResult(r) {
@@ -504,15 +505,15 @@ function renderSpieltag() {
   const total = (p) => (cum[p].at(-1) || 0) + vl(p) + late(p) + shots(p);
   const n = (c) => (c ? num(c) : '–');
   const col = (f) => players.reduce((a, p) => a + f(p), 0);
-  const head = `<tr><th></th>${d.rounds.map((r, i) => `<th>R${r.roundNo || i + 1}</th>`).join('')}<th>VL</th><th>Versp.</th><th>Shots</th><th><b>Gesamt</b></th></tr>`;
-  const rows = players.map((p) => `<tr><td class="nm">${esc(p)}</td>${cum[p].map((v) => `<td>${n(v)}</td>`).join('')}<td>${n(vl(p))}</td><td>${n(late(p))}</td><td>${n(shots(p))}</td><td><b>${num(total(p))}</b></td></tr>`).join('');
-  const sum = `<tr class="sum"><td class="nm">Summe</td>${d.rounds.map((_, i) => `<td>${num(col((p) => cum[p][i]))}</td>`).join('')}<td>${n(col(vl))}</td><td>${n(col(late))}</td><td>${n(col(shots))}</td><td><b>${num(col(total))}</b></td></tr>`;
+  const head = `<tr><th></th><th>Runden</th><th>VL</th><th>Versp.</th><th>Shots</th><th><b>Gesamt</b></th></tr>`;
+  const rows = players.map((p) => `<tr><td class="nm">${esc(p)}</td><td>${n(cum[p].at(-1) || 0)}</td><td>${n(vl(p))}</td><td>${n(late(p))}</td><td>${n(shots(p))}</td><td><b>${num(total(p))}</b></td></tr>`).join('');
+  const sum = `<tr class="sum"><td class="nm">Summe</td><td>${num(col((p) => cum[p].at(-1) || 0))}</td><td>${n(col(vl))}</td><td>${n(col(late))}</td><td>${n(col(shots))}</td><td><b>${num(col(total))}</b></td></tr>`;
   const list = d.rounds.map((r) => `<button class="row chev" data-action="detail" data-arg="${esc(r.id)}"><div class="main">
       <div class="t">Runde ${r.roundNo || ''}</div><div class="s">${esc(names(r.losers || []))} verliert</div></div>
       <div class="r">${euro(Object.values(r.payments || {}).reduce((a, b) => a + b, 0))}</div></button>`).join('');
   return `${back}<h1 class="large">Spieltag</h1><p class="sub">${dayLabel(d.rounds[0].startedAt)} · ${d.rounds.length} ${d.rounds.length === 1 ? 'Runde' : 'Runden'}</p>
     <div class="block-wrap"><table class="block day">${head}${rows}${sum}</table></div>
-    <p class="section-f">Runden kumuliert in €. VL = Verlustspiele, Versp. = Verspätungen, Shots = bestätigte Shots des Tages.</p>
+    <p class="section-f">Runden = Summe aller Runden des Tages in €. VL = Verlustspiele, Versp. = Verspätungen, Shots = bestätigte Shots des Tages.</p>
     <div class="section-h">Runden</div><div class="group">${list}</div>`;
 }
 // --- Kasse (Piede): Zahlungen, bezahlte Shots. Eintragen nur mit Kassen-Passwort.
