@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, teamStats, heatLevel, displayText, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=71';
-import { createStore, RoundActiveError } from './store.js?v=71';
-import { RULES, RULES_INTRO } from './rules.js?v=71';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=71';
-const APP_VERSION = 71; // mit ./bump.sh hochzählen
+} from './logic.js?v=72';
+import { createStore, RoundActiveError } from './store.js?v=72';
+import { RULES, RULES_INTRO } from './rules.js?v=72';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=72';
+const APP_VERSION = 72; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -16,10 +16,12 @@ const names = (arr) => arr.length <= 1 ? (arr[0] || '') : `${arr.slice(0, -1).jo
 
 // Anzeige-Namen (Inho, Jojo) in allen sichtbaren Texten, Daten-Schlüssel bleiben unverändert
 function fixNames(root) {
+  if (!root || !root.nodeType) return;
+  if (root.nodeType === 3) { const t = displayText(root.data); if (t !== root.data) root.data = t; return; }
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let n = w.nextNode(); n; n = w.nextNode()) { const t = displayText(n.data); if (t !== n.data) n.data = t; }
 }
-new MutationObserver((ms) => { for (const m of ms) { if (m.type === 'characterData') fixNames(m.target.parentNode || m.target); else m.addedNodes.forEach((n) => fixNames(n.nodeType === 3 ? n.parentNode : n)); } })
+new MutationObserver((ms) => { for (const m of ms) { if (m.type === 'characterData') fixNames(m.target); else m.addedNodes.forEach((n) => fixNames(n)); } })
   .observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
 function toast(msg) {
@@ -334,14 +336,14 @@ function renderRanking() {
     : mode === 'schott' ? `${s.schottCount} ${s.schottCount === 1 ? 'Shot' : 'Shots'} · ${shotsPaidOf(s.player)} bezahlt · ${Math.max(0, s.schottCount - shotsPaidOf(s.player))} offen`
     : mode === 'spaet' ? `${s.lateCount || 0}× zu spät`
     : mode === 'spiele' ? ''
-    : [S.incLoss && `${s.lossCount} Verlust`, S.incSchott && `${s.schottCount} Shots`, S.incLegacy && legacyOf(s.player) && `Altlasten ${euro(legacyOf(s.player))}`, S.incLate && s.lateCents && `Verspätung ${euro(s.lateCents)}`].filter(Boolean).join(' · ');
+    : '';
   const rows = list.map((s, i) => mode === 'spaet' ? `<div class="row"><span class="rank">${i + 1}</span>
       <div class="main"><div class="t">${esc(s.player)}</div><div class="s">${detail(s)}</div></div>
       <div class="r"><b style="color:var(--label)">${euro(amountFor(s, mode))}</b></div></div>` : `<button class="row chev" data-action="${mode === 'schott' ? 'shotPlayer' : 'player'}" data-arg="${esc(s.player)}">
       <span class="rank">${i + 1}</span>
       <div class="main"><div class="t">${esc(s.player)}</div>${detail(s) ? `<div class="s">${detail(s)}</div>` : ''}</div>
       <div class="r"><b style="color:var(--label)">${euro(amountFor(s, mode))}</b></div></button>`).join('');
-  const unassigned = mode === 'gesamt' && S.incLegacy ? (legacy()._unassigned || 0) : 0;
+  const unassigned = 0;
   const sum = list.reduce((a, s) => a + amountFor(s, mode), 0) + unassigned;
   const toggles = mode === 'gesamt' ? `<div class="group" style="margin-top:12px">
       <label class="row"><span class="main t">Verlustspiele einrechnen</span><span class="switch"><input type="checkbox" data-inc="incLoss" ${S.incLoss ? 'checked' : ''}><i></i></span></label>
@@ -574,7 +576,7 @@ function kasseEntries() {
 }
 function kasseSummary() {
   // Offen = Gesamtbetrag der Season (Spiele + Verlustspiele + Verspätungen + Altlasten, ohne Shots – die laufen über „Shot bezahlt“) minus Zahlungen.
-  const st = currentStandings(); const es = kasseEntries().filter((e) => !e.storno && e.type !== 'shot');
+  const st = currentStandings(); const es = kasseEntries().filter((e) => !e.storno && e.type === 'zahlung');
   return Object.fromEntries(PLAYERS.map((p) => {
     const s = st[p]; const conv = kasseEntries().filter((e) => !e.storno && e.type === 'shot' && e.how === 'altlast' && e.player === p).reduce((a, e) => a + (e.cents || 0), 0);
     const total = s.points + s.lossCents + s.lateCents + legacyOf(p) + conv;
@@ -583,7 +585,8 @@ function kasseSummary() {
   }));
 }
 function renderKasse() {
-  const sum = kasseSummary(); const es = kasseEntries().filter((e) => e.type !== 'shot'); const ok = kasseOk();
+  const sum = kasseSummary(); const es = kasseEntries().filter((e) => e.type === 'zahlung'); const ok = kasseOk();
+  const stand = kasseEntries().find((e) => e.type === 'stand' && !e.storno);
   const totalPaid = Object.values(sum).reduce((a, s) => a + s.paid, 0);
   const totalAll = Object.values(sum).reduce((a, s) => a + s.total, 0); const totalOpen = Object.values(sum).reduce((a, s) => a + Math.max(0, s.open), 0);
   const rows = [...PLAYERS].sort((a, b) => sum[b].open - sum[a].open).map((p) => { const s = sum[p]; return `<div class="row"><div class="main"><div class="t">${esc(p)}</div>
@@ -596,7 +599,11 @@ function renderKasse() {
       ${ok && !e.storno ? `<button class="navbtn" style="color:var(--red);margin-left:10px" data-action="kasseStorno" data-arg="${esc(e.id)}">Storno</button>` : ''}</div>`).join('');
   return `<div class="navbar"><button class="navbtn" data-action="history">‹ Rangliste</button></div>
     <h1 class="large">Kasse</h1><p class="sub">${seasonLabel()} · eingezahlt ${euro(totalPaid)}</p>
-    <div class="group"><div class="row"><div class="main"><div class="t"><b>Gesamt offen</b></div><div class="s">ohne Shots</div></div><div class="r"><b style="color:var(--label)">${euro(totalOpen)}</b> <span class="s">von ${euro(totalAll)}</span></div></div></div>
+    <div class="group">
+      <button class="row chev" data-action="kasseStand"><div class="main"><div class="t">Kassenstand</div><div class="s">${stand ? `Stand ${fmtDate(stand.ts)} ${new Date(stand.ts).getFullYear()} · ${esc(stand.by?.by || '?')}` : 'noch nicht eingetragen'}</div></div><span class="r">${euro(stand?.cents || 0)}</span></button>
+      <div class="row"><span class="main t">Offen <span class="s">ohne Shots</span></span><span class="r">${euro(totalOpen)}</span></div>
+      <div class="row"><span class="main t"><b>Zusammen</b></span><span class="r"><b style="color:var(--label)">${euro((stand?.cents || 0) + totalOpen)}</b></span></div>
+    </div>
     <div class="section-h">Offen</div><div class="group">${rows}</div>
     <div class="group" style="margin-top:16px"><button class="row center" data-action="kassePay"><span class="t">💶 Zahlung eintragen</span></button></div>
     ${ok ? '' : '<p class="section-f">Fragt nach dem Kassen-Passwort.</p>'}
@@ -656,6 +663,22 @@ function openKasseUnlock() {
       if (h !== kassePasswordHash) { toast('Falsches Passwort'); return; }
       localStorage.setItem('skat-kasse', h); closeSheet(); render(); toast('Kasse entsperrt');
     });
+  });
+}
+function openKasseStand() {
+  let amount = '';
+  const cents = () => Math.round(Number(String(amount).replace(/\./g, '').replace(',', '.')) * 100);
+  openSheet(`${nav('Kassenstand', '<button class="navbtn bold" id="go" disabled>Speichern</button>')}
+    <div class="group"><label class="row"><span class="main t">Betrag in der Kasse</span><input class="field" id="amount" inputmode="decimal" placeholder="0,00 €"></label></div>
+    <p class="section-f">Wie viel Geld gerade tatsächlich in der Kasse ist. Der alte Stand bleibt im Verlauf.</p>`, (root) => {
+    root.querySelector('[data-close]').addEventListener('click', closeSheet);
+    $('#amount', root).addEventListener('input', (e) => { amount = e.target.value; $('#go', root).disabled = !(String(amount).trim() && cents() >= 0); });
+    $('#go', root).addEventListener('click', async () => {
+      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      await store.addKasse(id, { type: 'stand', cents: cents(), ts: Date.now(), by: who() });
+      closeSheet(); toast('Kassenstand gespeichert');
+    });
+    setTimeout(() => $('#amount', root)?.focus(), 50);
   });
 }
 function openKassePay() {
@@ -775,6 +798,7 @@ const actions = {
   kasseUnlock: () => openKasseUnlock(),
   shotPay: () => (shotOk() ? openShotPay() : openUnlock('shot', () => openShotPay())),
   shotConv: () => (shotOk() ? openShotPay(true) : openUnlock('shot', () => openShotPay(true))),
+  kasseStand: () => (kasseOk() ? openKasseStand() : openUnlock('kasse', openKasseStand)),
   kassePay: () => (kasseOk() ? openKassePay() : openUnlock('kasse', openKassePay)),
   kasseStorno: async (id) => {
     const b = document.querySelector(`[data-action=kasseStorno][data-arg="${id}"]`);
