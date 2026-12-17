@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, teamStats, heatLevel, displayText, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=62';
-import { createStore, RoundActiveError } from './store.js?v=62';
-import { RULES, RULES_INTRO } from './rules.js?v=62';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=62';
-const APP_VERSION = 62; // mit ./bump.sh hochzählen
+} from './logic.js?v=63';
+import { createStore, RoundActiveError } from './store.js?v=63';
+import { RULES, RULES_INTRO } from './rules.js?v=63';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=63';
+const APP_VERSION = 63; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -344,7 +344,8 @@ function renderRanking() {
       ${Object.keys(legacy()).length ? `<label class="row"><span class="main t">Altlasten einrechnen</span><span class="switch"><input type="checkbox" data-inc="incLegacy" ${S.incLegacy ? 'checked' : ''}><i></i></span></label>` : ''}
     </div>` : '';
   const days = spieltage();
-  const rounds = days.map((d) => `
+  const more = days.length > 3 ? `<button class="row" data-action="allDays"><span class="main t" style="color:var(--tint)">${S.allDays ? 'Weniger anzeigen' : `Alle ${days.length} Spieltage anzeigen`}</span></button>` : '';
+  const rounds = (S.allDays ? days : days.slice(0, 3)).map((d) => `
     <button class="row chev${d.rounds[0].historic ? ' hist' : ''}" data-action="spieltag" data-arg="${esc(d.id)}"><div class="main">
       <div class="t">Spieltag ${dayLabel(d.rounds[0].startedAt)}${d.rounds[0].place ? ` · ${esc(d.rounds[0].place)}` : ''}</div>
       <div class="s">${d.rounds[0].historic ? 'vom Block' : `${d.rounds.length} ${d.rounds.length === 1 ? 'Runde' : 'Runden'}`} · ${euro(d.rounds.reduce((a, r) => a + Object.values(r.payments || {}).reduce((x, y) => x + y, 0), 0))}</div>
@@ -355,7 +356,7 @@ function renderRanking() {
     ${toggles}
     <div class="section-h">&nbsp;</div>
     <div class="group">${rows}${unassigned ? `<div class="row"><span class="main t">Übernahme</span><span class="r">${euro(unassigned)}</span></div>` : ''}<div class="row"><span class="main t">Summe</span><span class="r"><b style="color:var(--tint)">${euro(sum)}</b></span></div></div>
-    ${rounds ? `<div class="section-h">Spieltage</div><div class="group">${rounds}</div>` : ''}
+    ${rounds ? `<div class="section-h">Spieltage</div><div class="group">${rounds}${more}</div>` : ''}
     ${mode === 'schott' ? `<div class="group" style="margin-top:22px"><button class="row center" data-action="shotPay"><span class="t">🥃 Shot bezahlt</span></button></div>
       <p class="section-f">Eintragen nur mit Shot-Passwort.</p>
       <div class="section-h">Bezahlte Shots</div><div class="group">${kasseEntries().filter((e) => e.type === 'shot').map((e) => `<div class="row${e.storno ? ' struck' : ''}"><div class="main">
@@ -696,6 +697,7 @@ function renderStats() {
 const actions = {
   start: openStartSheet,
   favs: (p) => openFavSheet(p),
+  allDays: () => { S.allDays = !S.allDays; render(); },
   statTab: (t) => { S.statTab = t; render(); },
   add: () => openGameSheet(null),
   edit: (id) => openGameSheet(id),
