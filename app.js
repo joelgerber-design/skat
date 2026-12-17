@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
-  lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, heatLevel, displayText, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=59';
-import { createStore, RoundActiveError } from './store.js?v=59';
-import { RULES, RULES_INTRO } from './rules.js?v=59';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=59';
-const APP_VERSION = 59; // mit ./bump.sh hochzählen
+  lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, teamStats, heatLevel, displayText, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
+} from './logic.js?v=60';
+import { createStore, RoundActiveError } from './store.js?v=60';
+import { RULES, RULES_INTRO } from './rules.js?v=60';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=60';
+const APP_VERSION = 60; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -670,6 +670,7 @@ function renderStats() {
       <div class="row"><span class="main t">Ø Spielwert <span class="s">inkl. Bock/Kontra</span></span><span class="r">${s.declared ? Math.round(s.avgValue) : '–'}</span></div>
       <div class="row"><span class="main t">Bestes Spiel</span><span class="r">${s.bestGame ? `${s.best} <span class="s">${esc(describe(s.bestGame))}</span>` : '–'}</span></div>
       ${s.favType ? `<button class="row chev" data-action="favs" data-arg="${esc(s.player)}"><span class="main t">Lieblingsspiel</span><span class="r">${SUITS[s.favType].symbol} ${SUITS[s.favType].label} <span class="s">${s.types[s.favType]}× von ${s.declared} (${pct(s.types[s.favType] / s.declared)})</span></span></button>` : ''}
+      ${xy('Gewinnt Gegenspiele', s.oppWon, s.oppPlayed)}
       ${xy('Ramsch verloren', s.ramschLost, s.ramschPlayed)}
       ${xy('Spieltage gewonnen', dayWon[s.player] || 0, dayPlayed[s.player] || 0)}
       ${xy('Spieltage verloren', dayLost[s.player] || 0, dayPlayed[s.player] || 0)}
@@ -689,11 +690,13 @@ function renderStats() {
     for (const p of here) { dayPlayed[p] = (dayPlayed[p] || 0) + 1; if (t[p] === max) dayLost[p] = (dayLost[p] || 0) + 1; if (t[p] === min) dayWon[p] = (dayWon[p] || 0) + 1; }
   }
   return `<div class="navbar"></div><h1 class="large">Statistik</h1><p class="sub">${seasonLabel()} · Spiele in der App seit 16.12.2026${loading ? ' · lädt…' : ''}</p>
-    ${list.map(card).join('')}`;
+    ${seg('stat', [['spieler', 'Spieler'], ['teams', 'Teams']], S.statTab || 'spieler').replaceAll('type="button"', 'type="button" data-action="statTab"').replace(/data-v="(\w+)"/g, 'data-v="$1" data-arg="$1"')}
+    ${(S.statTab || 'spieler') === 'teams' ? teamsHtml(withGames) : list.map(card).join('')}`;
 }
 const actions = {
   start: openStartSheet,
   favs: (p) => openFavSheet(p),
+  statTab: (t) => { S.statTab = t; render(); },
   add: () => openGameSheet(null),
   edit: (id) => openGameSheet(id),
   abort: openAbortSheet,
@@ -1015,6 +1018,14 @@ const ACTION_LABEL = {
   'game-added': 'Spiel eingetragen', 'game-edited': 'Spiel geändert', 'game-deleted': 'Spiel gelöscht',
 };
 const short = (g) => g ? `${describe(g)}${g.kind === 'spiel' ? `, ${g.declarer} ${g.won ? 'gewonnen' : 'verloren'}` : ''}` : '';
+function teamsHtml(withGames) {
+  const teams = teamStats(withGames);
+  if (!teams.length) return '<p class="section-f" style="margin-top:16px">Noch keine Gegenspiele eingetragen.</p>';
+  const rows = teams.map((x, i) => `<div class="row"><span class="main t">${i + 1}. ${esc(x.pair.join(' + '))}</span><span class="r">${x.won}× <span class="s">von ${x.played} (${Math.round(x.rate * 100)} %)</span></span></div>`).join('');
+  return `<div class="section-h">Bestes Gegenspieler-Team</div><div class="group">${rows}</div>
+    <p class="section-f">Wie oft das Paar gemeinsam gegen den Alleinspieler gewonnen hat. Ramsch zählt nicht mit.</p>`;
+}
+
 // Lieblingsspiel antippen: alle Spielarten + Buben-Auswertung mit Vergleich
 function openFavSheet(p) {
   const st = lastStats; const s = st[p]; if (!s) return;

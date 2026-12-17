@@ -326,7 +326,7 @@ export function schottDecision(voters, votes, affected) {
 export function playerStats(roundsWithGames, players = PLAYERS) {
   const st = Object.fromEntries(players.map((p) => [p, { player: p, played: 0, declared: 0, won: 0, lost: 0, valueSum: 0, best: 0, bestGame: null,
     types: {}, ramschPlayed: 0, ramschLost: 0, rounds: 0, roundsLost: 0, roundsWon: 0, jungfrau: 0,
-    mit: 0, mitSum: 0, ohne: 0, ohneSum: 0 }]));
+    mit: 0, mitSum: 0, ohne: 0, ohneSum: 0, oppPlayed: 0, oppWon: 0 }]));
   for (const r of roundsWithGames) {
     if (r.status === 'aborted') continue;
     const c = computeRound(r, (r.games || []).filter((g) => !g.deleted));
@@ -341,6 +341,7 @@ export function playerStats(roundsWithGames, players = PLAYERS) {
         if (g.won && v > s.best) { s.best = v; s.bestGame = g; }
       }
       if (g.kind === 'ramsch' && g.loser && st[g.loser]) st[g.loser].ramschLost += 1;
+      if (g.kind === 'spiel') for (const p of row.playing) if (p !== g.declarer && st[p]) { st[p].oppPlayed += 1; if (!g.won) st[p].oppWon += 1; }
     }
     if (r.status === 'finished') {
       // Runde gewonnen = niedrigster Stand am Rundenende (Fehlender zählt nicht)
@@ -358,6 +359,22 @@ export function playerStats(roundsWithGames, players = PLAYERS) {
     s.favType = Object.entries(s.types).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
   }
   return st;
+}
+
+/** Gegenspieler-Teams: je Paar, wie viele Spiele gemeinsam gegen den Alleinspieler und wie viele gewonnen (ohne Ramsch). */
+export function teamStats(roundsWithGames) {
+  const t = {};
+  for (const r of roundsWithGames) {
+    if (r.status === 'aborted') continue;
+    const c = computeRound(r, (r.games || []).filter((g) => !g.deleted));
+    for (const row of c.rows) {
+      const g = row.game; if (g.kind !== 'spiel') continue;
+      const opp = row.playing.filter((p) => p !== g.declarer); if (opp.length !== 2) continue;
+      const pair = [...opp].sort((a, b) => PLAYERS.indexOf(a) - PLAYERS.indexOf(b)); const k = pair.join('|');
+      t[k] ||= { pair, played: 0, won: 0 }; t[k].played += 1; if (!g.won) t[k].won += 1;
+    }
+  }
+  return Object.values(t).map((x) => ({ ...x, rate: x.played ? x.won / x.played : 0 })).sort((a, b) => b.rate - a.rate || b.played - a.played);
 }
 
 /** Farbstufe nach Anteil an der Grenze: 0 dunkelgrün … 4 rot. */
