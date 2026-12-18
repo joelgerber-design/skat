@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, teamStats, heatLevel, displayText, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=82';
-import { createStore, RoundActiveError } from './store.js?v=82';
-import { RULES, RULES_INTRO } from './rules.js?v=82';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=82';
-const APP_VERSION = 82; // mit ./bump.sh hochzählen
+} from './logic.js?v=83';
+import { createStore, RoundActiveError } from './store.js?v=83';
+import { RULES, RULES_INTRO } from './rules.js?v=83';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=83';
+const APP_VERSION = 83; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -1149,7 +1149,7 @@ function openFavSheet(p) {
   const pct = (x) => `${Math.round(x * 100)} %`;
   const d1 = (x) => x.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const types = ['kreuz', 'pik', 'herz', 'karo', 'grand', 'null'].map((t) => { const n = s.types[t] || 0;
-    return `<div class="row"><span class="main t">${SUITS[t].symbol} ${SUITS[t].label}</span><span class="r">${n}× <span class="s">${s.declared ? pct(n / s.declared) : '–'}</span></span></div>`; }).join('');
+    return `<div class="row"><span class="main t">${SUITS[t].symbol} ${SUITS[t].label}</span><span class="r">${n}× <span class="s">${s.declared ? pct(n / s.declared) : '–'}${n ? ` · Ø ${Math.round((s.typeValue[t] || 0) / n)}` : ''}</span></span></div>`; }).join('');
   const bub = s.mit + s.ohne;
   const avg = (sum, n) => n ? d1(sum / n) : '–';
   const row = (l, n, sum) => `<div class="row"><span class="main t">${l}</span><span class="r">${n}× <span class="s">${bub ? pct(n / bub) : '–'} · Ø ${avg(sum, n)} Buben</span></span></div>`;

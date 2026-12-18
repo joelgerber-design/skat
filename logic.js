@@ -326,7 +326,7 @@ export function schottDecision(voters, votes, affected) {
 export function playerStats(roundsWithGames, players = PLAYERS) {
   const st = Object.fromEntries(players.map((p) => [p, { player: p, played: 0, declared: 0, won: 0, lost: 0, valueSum: 0, best: 0, bestGame: null,
     types: {}, ramschPlayed: 0, ramschLost: 0, rounds: 0, roundsLost: 0, roundsWon: 0, jungfrau: 0,
-    mit: 0, mitSum: 0, ohne: 0, ohneSum: 0, oppPlayed: 0, oppWon: 0, ownPts: 0, oppPts: 0, oppValueSum: 0, oppTypes: {}, oppPartner: {}, oppVs: {},
+    mit: 0, mitSum: 0, ohne: 0, ohneSum: 0, oppPlayed: 0, oppWon: 0, typeValue: {}, ownPts: 0, oppPts: 0, oppValueSum: 0, oppTypes: {}, oppPartner: {}, oppVs: {},
     flags: { hand: [0, 0], schneider: [0, 0], schwarz: [0, 0] } }]));
   for (const r of roundsWithGames) {
     if (r.status === 'aborted') continue;
@@ -338,6 +338,7 @@ export function playerStats(roundsWithGames, players = PLAYERS) {
         const s = st[g.declarer]; const v = row.value * row.mult;
         s.declared += 1; g.won ? s.won += 1 : s.lost += 1; s.valueSum += v;
         s.types[g.type] = (s.types[g.type] || 0) + 1;
+        s.typeValue[g.type] = (s.typeValue[g.type] || 0) + v;
         { const n = normalizeSpiel(g); for (const k of ['hand', 'schneider', 'schwarz']) if (n[k]) { s.flags[k][0] += 1; if (g.won) s.flags[k][1] += 1; } }
         if (g.type !== 'null' && g.spitzen) { if (g.mitOhne === 'ohne') { s.ohne += 1; s.ohneSum += g.spitzen; } else { s.mit += 1; s.mitSum += g.spitzen; } }
         if (g.won && v > s.best) { s.best = v; s.bestGame = g; }
