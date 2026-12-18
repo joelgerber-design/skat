@@ -1,7 +1,7 @@
-import { schottVotes, schottDecision } from './logic.js?v=84';
+import { schottVotes, schottDecision } from './logic.js?v=85';
 // Datenspeicher: Firebase Firestore (geteilt, live) oder localStorage (Demo ohne Konfiguration).
 // Beide liefern dieselbe Schnittstelle.
-import { firebaseConfig } from './config.js?v=84';
+import { firebaseConfig } from './config.js?v=85';
 
 const FB = 'https://www.gstatic.com/firebasejs/13.5.0/';
 
@@ -111,8 +111,8 @@ async function createFirebaseStore() {
     },
     onSeason(cb) { return fs.onSnapshot(fs.doc(db, 'meta', 'season'), (s) => cb(s.exists() ? s.data() : null)); },
     async setSeason(data) { await fs.setDoc(fs.doc(db, 'meta', 'season'), data); },
-    onKasse(cb) { return fs.onSnapshot(fs.doc(db, 'meta', 'kasse'), (s) => cb(s.exists() ? s.data().entries || {} : {})); },
-    async addKasse(id, entry) { await fs.setDoc(fs.doc(db, 'meta', 'kasse'), { entries: { [id]: entry } }, { merge: true }); },
+    onKasse(cb) { return fs.onSnapshot(fs.doc(db, 'meta', 'kasse'), (s) => cb(s.exists() ? s.data().entries || {} : {}, s.exists() ? s.data().updated || 0 : 0)); },
+    async addKasse(id, entry) { await fs.setDoc(fs.doc(db, 'meta', 'kasse'), { entries: { [id]: entry }, updated: Date.now() }, { merge: true }); },
   };
 }
 
@@ -177,7 +177,7 @@ function createLocalStore() {
     async voteSchott(id, name, yes) { const db = load(); Object.assign(db.schott[id], schottVote(db.schott[id], name, yes)); save(db); },
     onSeason: (cb) => sub((db) => cb(db.season || null)),
     async setSeason(data) { const db = load(); db.season = data; save(db); },
-    onKasse: (cb) => sub((db) => cb(db.kasse || {})),
-    async addKasse(id, entry) { const db = load(); db.kasse ||= {}; db.kasse[id] = { ...(db.kasse[id] || {}), ...entry }; save(db); },
+    onKasse: (cb) => sub((db) => cb(db.kasse || {}, db.kasseUpdated || 0)),
+    async addKasse(id, entry) { const db = load(); db.kasse ||= {}; db.kasse[id] = { ...(db.kasse[id] || {}), ...entry }; db.kasseUpdated = Date.now(); save(db); },
   };
 }

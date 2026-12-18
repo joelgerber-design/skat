@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, teamStats, heatLevel, displayText, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=84';
-import { createStore, RoundActiveError } from './store.js?v=84';
-import { RULES, RULES_INTRO } from './rules.js?v=84';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=84';
-const APP_VERSION = 84; // mit ./bump.sh hochzählen
+} from './logic.js?v=85';
+import { createStore, RoundActiveError } from './store.js?v=85';
+import { RULES, RULES_INTRO } from './rules.js?v=85';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=85';
+const APP_VERSION = 85; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -131,7 +131,7 @@ async function main() {
   });
   store.onSchott((x) => { allSchott = x; applyReset(); render(); });
   store.onSeason((x) => { S.season = x; render(); });
-  store.onKasse((x) => { S.kasse = x || {}; render(); });
+  store.onKasse((x, u) => { S.kasse = x || {}; S.kasseUpdated = u || 0; render(); });
   document.querySelectorAll('.tabbar button').forEach((b) => b.addEventListener('click', () => {
     detailUnsub.forEach((u) => u()); S.page = b.dataset.tab; render(); scrollTo(0, 0);
   }));
@@ -610,7 +610,7 @@ function renderKasse() {
   return `<div class="navbar"></div>
     <h1 class="large">Kasse</h1><p class="sub">${seasonLabel()}</p>
     <div class="group">
-      <button class="row chev" data-action="kasseStand"><div class="main"><div class="t">Kassenstand</div>` : inflow ? 'aus Einzahlungen' : ''}</div>` : ''}</div><span class="r">${euro(stand?.cents || 0)}</span></button>
+      <button class="row chev" data-action="kasseStand"><div class="main"><div class="t">Kassenstand</div>${S.kasseUpdated ? `<div class="s">Letzte Aktualisierung ${new Date(S.kasseUpdated).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' })} ${fmtTime(S.kasseUpdated)}</div>` : ''}</div><span class="r">${euro(stand?.cents || 0)}</span></button>
       <div class="row"><span class="main t">Offen <span class="s">ohne Shots</span></span><span class="r">${euro(totalOpen)}</span></div>
       <div class="row"><span class="main t"><b>Summe</b> <span class="s">Kasse + offen</span></span><span class="r"><b style="color:var(--label)">${euro((stand?.cents || 0) + totalOpen)}</b></span></div>
       <div class="row"><span class="main t">Gesamtbetrag <span class="s">ohne Shots</span></span><span class="r">${euro(totalAll)}</span></div>
