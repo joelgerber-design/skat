@@ -1,11 +1,11 @@
 import {
   PLAYERS, SUITS, limitFor, baseValue, normalizeSpiel, computeRound, settle, euro, describe, activePlayers,
   lossGamesOf, standings, seasonStart, seasonHasOpening, SCHOTT_CENTS, jungfrauenOf, blockReport, schottVotes, schottDecision, playerStats, teamStats, heatLevel, displayText, lateCents, LOSS_GAME_CENTS, BLOCK_ORDER, num,
-} from './logic.js?v=83';
-import { createStore, RoundActiveError } from './store.js?v=83';
-import { RULES, RULES_INTRO } from './rules.js?v=83';
-import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=83';
-const APP_VERSION = 83; // mit ./bump.sh hochzählen
+} from './logic.js?v=84';
+import { createStore, RoundActiveError } from './store.js?v=84';
+import { RULES, RULES_INTRO } from './rules.js?v=84';
+import { abortPasswordHash, kassePasswordHash, shotPasswordHash } from './config.js?v=84';
+const APP_VERSION = 84; // mit ./bump.sh hochzählen
 
 // ------------------------------------------------------------------ Hilfen
 const $ = (s, el = document) => el.querySelector(s);
@@ -610,7 +610,7 @@ function renderKasse() {
   return `<div class="navbar"></div>
     <h1 class="large">Kasse</h1><p class="sub">${seasonLabel()}</p>
     <div class="group">
-      <button class="row chev" data-action="kasseStand"><div class="main"><div class="t">Kassenstand</div>${(base || inflow) ? `<div class="s">${base ? `gesetzt ${fmtDate(base.ts)} ${new Date(base.ts).getFullYear()}${inflow ? ` + ${euro(inflow)} Einzahlungen` : ''}` : inflow ? 'aus Einzahlungen' : ''}</div>` : ''}</div><span class="r">${euro(stand?.cents || 0)}</span></button>
+      <button class="row chev" data-action="kasseStand"><div class="main"><div class="t">Kassenstand</div>` : inflow ? 'aus Einzahlungen' : ''}</div>` : ''}</div><span class="r">${euro(stand?.cents || 0)}</span></button>
       <div class="row"><span class="main t">Offen <span class="s">ohne Shots</span></span><span class="r">${euro(totalOpen)}</span></div>
       <div class="row"><span class="main t"><b>Summe</b> <span class="s">Kasse + offen</span></span><span class="r"><b style="color:var(--label)">${euro((stand?.cents || 0) + totalOpen)}</b></span></div>
       <div class="row"><span class="main t">Gesamtbetrag <span class="s">ohne Shots</span></span><span class="r">${euro(totalAll)}</span></div>
